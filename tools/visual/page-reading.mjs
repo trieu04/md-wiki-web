@@ -12,7 +12,7 @@ export const pageReadingCases = ['principle', 'overview', 'resolution', 'detecto
     topBarSelector: 'header:has(nav[aria-label="Wiki"])',
     async prepare(page) {
       const nav = page.getByRole('navigation', { name: 'Pages and contents' });
-      await nav.getByRole('link', { name: 'Confocal microscopy: Under re-check' }).waitFor();
+      await nav.getByRole('treeitem', { name: 'Confocal microscopy: Under re-check' }).waitFor();
       assert.equal(
         await page.getByRole('link', { name: 'Browse', exact: true }).getAttribute('href'),
         path,

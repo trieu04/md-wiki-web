@@ -2,7 +2,6 @@ import type { components } from '@md-wiki/contracts';
 import { formatDate, formatDateTime, labelMeta, type Label } from '@md-wiki/domain';
 import { markdownModel, type PageDto } from '../markdown/model';
 
-export type TreeDto = components['schemas']['TreeDto'];
 type SectionDto = PageDto['sections'][number];
 
 export function pageHref(path: string) {
@@ -68,20 +67,6 @@ export function pageHeaderModel(page: PageDto) {
   };
 }
 
-export function topicModel(page: PageDto, tree: TreeDto) {
-  const pages = tree.topics.find(({ id }) => id === page.topic.id)?.pages ?? [];
-  return {
-    title: page.topic.name,
-    links: pages.map(({ path, title, pageLabel }) => ({
-      href: pageHref(path),
-      title,
-      label: pageLabel.label,
-      ariaLabel: `${title}: ${labelMeta[pageLabel.label]}`,
-      current: path === page.path ? ('page' as const) : undefined,
-    })),
-  };
-}
-
 function warning(section: SectionDto) {
   if (!section.warn) return null;
   return {
@@ -131,7 +116,6 @@ export function pageArticleModel(page: PageDto) {
 }
 
 export type PageHeaderModel = ReturnType<typeof pageHeaderModel>;
-export type TopicModel = ReturnType<typeof topicModel>;
 export type PageArticleModel = ReturnType<typeof pageArticleModel>;
 
 type HistoryDto = components['schemas']['HistoryDto'];

@@ -6,8 +6,8 @@ import {
   historyModel,
   pageArticleModel,
   pageHeaderModel,
-  topicModel,
 } from '../src/features/page/model';
+import { buildPageTree, pageTreeAncestors, pageTreeRows } from '../src/features/navigation/model';
 
 const noSpread = { checked: 0, reviewed: 0, recheck: 0, error: 0, not_reviewed: 0 };
 
@@ -60,28 +60,29 @@ describe('reading view models', () => {
     expect(header.spread?.caption).toBe('2 under re-check');
   });
 
-  it('keeps API topic order, labels and exact current paths; encodes nested wiki URLs', () => {
+  it('keeps API topic order, labels and exact current paths in the page tree; encodes nested wiki URLs', () => {
     const path = 'Lab/日本 語 #%?.md';
     const page = { ...visualPage, path };
     const [first, ...rest] = visualPageTopic.pages;
     if (!first) throw new Error('Missing first sibling');
-    const wrongTopic = { ...visualPageTopic, id: 'other' };
-    const model = topicModel(page, {
+    const wrongTopic = { ...visualPageTopic, id: 'other', pages: [] };
+    const topics = buildPageTree({
       topics: [wrongTopic, { ...visualPageTopic, pages: [{ ...first, path }, ...rest] }],
     });
-    expect(model.links.map(({ title }) => title)).toEqual(
-      visualPageTopic.pages.map(({ title }) => title),
+    const rows = pageTreeRows(topics, new Set(pageTreeAncestors(topics, path)), path);
+    const pages = rows.flatMap(({ node, current }) =>
+      node.kind === 'page' ? [{ ...node, current }] : [],
     );
-    expect(model.links[0]).toMatchObject({
+    expect(pages.map(({ name }) => name)).toEqual(visualPageTopic.pages.map(({ title }) => title));
+    expect(pages[0]).toMatchObject({
       href: '/wiki/Lab/%E6%97%A5%E6%9C%AC%20%E8%AA%9E%20%23%25%3F.md',
       label: 'recheck',
-      current: 'page',
+      current: true,
     });
     expect(pageHeaderModel(page).historyHref).toBe(
       '/wiki/Lab/%E6%97%A5%E6%9C%AC%20%E8%AA%9E%20%23%25%3F.md/history',
     );
-    expect(model.links.slice(1).every(({ current }) => current == null)).toBe(true);
-    expect(topicModel(page, { topics: [wrongTopic] }).links).toEqual([]);
+    expect(pages.slice(1).every(({ current }) => !current)).toBe(true);
   });
 
   it('uses API anchors for the contents and headings including duplicate titles and a headingless lead', () => {

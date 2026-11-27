@@ -327,14 +327,15 @@ it('loads a nested wiki path as one API parameter and renders the requested sect
 
 it('shows page and section labels, follows section anchors and omits deferred regions', async () => {
   const tree = vi.fn(({ request }: { request: Request }) => {
-    expect(new URL(request.url).searchParams.get('topic')).toBe(visualPage.topic.id);
+    // The page tree shows the whole wiki (D-255), not only the page's topic.
+    expect(new URL(request.url).searchParams.get('topic')).toBeNull();
     return HttpResponse.json({ topics: [visualPageTopic] });
   });
   server.use(http.get('*/api/v1/wiki/tree', tree));
   const router = open(`/wiki/${visualPage.path}`);
   const nav = await screen.findByRole('navigation', { name: 'Pages and contents' });
   expect(
-    await within(nav).findByRole('link', {
+    await within(nav).findByRole('treeitem', {
       name: 'Confocal microscopy: Under re-check',
       current: 'page',
     }),
@@ -471,6 +472,78 @@ it('opens nested History, loads cursor pages and retries without dropping existi
   expect(await screen.findByRole('heading', { level: 1, name: visualPage.title })).toBeVisible();
 });
 
+it('shows the whole wiki as a tree: expand and collapse, keyboard navigation and filter', async () => {
+  const [sibling] = visualPageTopic.pages;
+  if (!sibling) throw new Error('Missing sibling fixture');
+  const other = {
+    id: 'lab-notes',
+    name: 'Lab notes',
+    pageCount: 2,
+    pages: [
+      { ...sibling, path: 'lab-notes/setup/zeiss.md', title: 'Zeiss setup' },
+      { ...sibling, path: 'lab-notes/rota.md', title: 'Rota' },
+    ],
+  };
+  server.use(
+    http.get('*/api/v1/wiki/tree', () => HttpResponse.json({ topics: [visualPageTopic, other] })),
+  );
+  open(`/wiki/${visualPage.path}`);
+  const tree = await screen.findByRole('tree', { name: 'Wiki pages' });
+  const user = userEvent.setup();
+  const current = within(tree).getByRole('treeitem', { current: 'page' });
+  expect(current).toHaveAttribute('tabindex', '0');
+  const topic = within(tree).getByRole('treeitem', {
+    name: `${visualPageTopic.name}, ${String(visualPageTopic.pages.length)} pages`,
+  });
+  expect(topic).toHaveAttribute('aria-expanded', 'true');
+  const lab = within(tree).getByRole('treeitem', { name: 'Lab notes, 2 pages' });
+  expect(lab).toHaveAttribute('aria-expanded', 'false');
+  expect(within(tree).queryByRole('treeitem', { name: /^Rota:/u })).not.toBeInTheDocument();
+  // Click expands; folders come before pages, with counts.
+  await user.click(lab);
+  expect(lab).toHaveAttribute('aria-expanded', 'true');
+  expect(within(tree).getByRole('treeitem', { name: 'Setup, 1 page' })).toHaveAttribute(
+    'aria-level',
+    '2',
+  );
+  expect(within(tree).getByRole('treeitem', { name: /^Rota:/u })).toHaveAttribute(
+    'href',
+    '/wiki/lab-notes/rota.md',
+  );
+  // Keyboard: Left goes to the parent, Left again collapses, Right expands again.
+  current.focus();
+  await user.keyboard('{ArrowLeft}');
+  expect(topic).toHaveFocus();
+  await user.keyboard('{ArrowLeft}');
+  expect(topic).toHaveAttribute('aria-expanded', 'false');
+  expect(within(tree).queryByRole('treeitem', { current: 'page' })).not.toBeInTheDocument();
+  await user.keyboard('{ArrowRight}');
+  expect(topic).toHaveAttribute('aria-expanded', 'true');
+  await user.keyboard('{End}');
+  expect(within(tree).getByRole('treeitem', { name: /^Rota:/u })).toHaveFocus();
+  await user.keyboard('{Home}{ArrowDown}');
+  expect(document.activeElement).toHaveAttribute('aria-level', '2');
+  // Filter opens every branch with a match and says how many pages match.
+  const filter = screen.getByRole('searchbox', { name: 'Filter pages' });
+  await user.type(filter, 'zeiss');
+  expect(screen.getByRole('status')).toHaveTextContent('1 page matches');
+  expect(
+    within(tree)
+      .getAllByRole('treeitem')
+      .map((item) => item.getAttribute('aria-label')),
+  ).toEqual(['Lab notes, 1 page', 'Setup, 1 page', expect.stringMatching(/^Zeiss setup:/u)]);
+  await user.keyboard('{ArrowDown}');
+  expect(within(tree).getByRole('treeitem', { name: 'Lab notes, 1 page' })).toHaveFocus();
+  filter.focus();
+  await user.clear(filter);
+  await user.type(filter, 'nothing like this');
+  expect(screen.getByRole('status')).toHaveTextContent('No pages match “nothing like this”.');
+  expect(screen.queryByRole('tree')).not.toBeInTheDocument();
+  await user.keyboard('{Escape}');
+  expect(filter).toHaveValue('');
+  expect(await screen.findByRole('tree', { name: 'Wiki pages' })).toBeVisible();
+});
+
 it('keeps page content readable when the topic tree fails and can retry into an empty tree', async () => {
   let release = () => {};
   const pending = new Promise<void>((resolve) => {
@@ -484,7 +557,7 @@ it('keeps page content readable when the topic tree fails and can retry into an 
   );
   open(`/wiki/${visualPage.path}`);
   const nav = await screen.findByRole('navigation', { name: 'Pages and contents' });
-  expect(within(nav).getByRole('region', { name: visualPage.topic.name })).toHaveAttribute(
+  expect(within(nav).getByRole('region', { name: 'Wiki pages' })).toHaveAttribute(
     'aria-busy',
     'true',
   );
@@ -495,7 +568,7 @@ it('keeps page content readable when the topic tree fails and can retry into an 
   expect(screen.getByRole('article', { name: visualPage.title })).toBeVisible();
   server.use(http.get('*/api/v1/wiki/tree', () => HttpResponse.json({ topics: [] })));
   await userEvent.setup().click(within(nav).getByRole('button', { name: 'Try again' }));
-  expect(await within(nav).findByText('No pages in this topic.')).toBeVisible();
+  expect(await within(nav).findByText('No pages yet.')).toBeVisible();
   expect(within(nav).getByRole('link', { name: 'Principle: Under re-check' })).toBeVisible();
 });
 
