@@ -26,7 +26,7 @@ import type { PageDto } from '../markdown/model';
 import { pageQueryOptions } from '../markdown/page-query';
 import { citedChoices, type TrustMode } from '../trust/model';
 import { TrustDrawer } from '../trust/TrustDrawer';
-import { FollowButton, PageFeedback, PageRail, SectionActions } from './PageTrust';
+import { FollowButton, PageRail, SectionActions } from './PageTrust';
 import {
   canSuggest,
   sectionFor,
@@ -360,7 +360,6 @@ function ReadingPage({
                 }
               />
             )}
-            {signedIn && !article.empty && <PageFeedback key={page.versionLabel} page={page} />}
           </>
         ) : (
           <>

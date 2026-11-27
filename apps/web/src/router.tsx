@@ -34,14 +34,15 @@ import { proposalTab } from './features/review/model';
 import { ProposalsScreen } from './features/review/ProposalsScreen';
 import { proposalCountsQueryOptions } from './features/review/queries';
 import { ReviewScreen } from './features/review/ReviewScreen';
-import { userInitials } from './features/navigation/model';
+import { browseHref, userInitials } from './features/navigation/model';
 import { SearchScreen } from './features/search/SearchScreen';
 import { settingsTab } from './features/settings/model';
 import { SettingsScreen } from './features/settings/SettingsScreen';
 import { hasWorkspace, workNavCounts } from './features/workspace/model';
 import { youTab } from './features/you/model';
 import { YouScreen } from './features/you/YouScreen';
-import { ApiContext, createWebData, safeNext, useApi, useWikiMeta } from './lib/api';
+import { ApiContext, apiData, createWebData, safeNext, useApi, useWikiMeta } from './lib/api';
+import { queryKeys } from './lib/query-keys';
 import { useServerEvents } from './lib/events';
 import { useSession } from './lib/session';
 import type { TopBarActive } from './ui/TopBar';
@@ -73,6 +74,13 @@ function useTopBar(active: TopBarActive, query = '') {
   const meta = useWikiMeta();
   const { data } = useSession();
   const router = useRouter();
+  const api = useApi();
+  const tree = useQuery({
+    queryKey: queryKeys.tree,
+    queryFn: async ({ signal }) => apiData(await api.GET('/api/v1/wiki/tree', { signal })),
+    enabled: import.meta.env.MODE !== 'visual' && import.meta.env.MODE !== 'test',
+  });
+  const browse = browseHref(tree.data);
   const unread = useQuery({
     ...unreadQueryOptions(useApi()),
     enabled: data?.user?.kind === 'human' && import.meta.env.MODE !== 'test',
@@ -83,6 +91,7 @@ function useTopBar(active: TopBarActive, query = '') {
     active,
     query,
     wikiName: meta.data?.wikiName ?? 'Wiki',
+    ...(browse && { browseHref: browse }),
     ...(import.meta.env.MODE === 'visual' && { browseHref: '/wiki/confocal-microscopy.md' }),
     initials: userInitials(data?.user?.name),
     role: hasWorkspace(data?.user?.roles) ? ('page author' as const) : ('reader' as const),

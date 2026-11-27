@@ -53,6 +53,8 @@ export interface LoadedEvidence extends SectionEvidence {
   invalidations: { id: string; kind: InvalidationKind; ref: string; time: string; detail: string }[];
   contradictions: { id: string; time: string; applies: boolean; other: { path: string; anchor: string } }[];
   links: { oldAnchor: string; oldHash: string; at: string }[];
+  /** Active confirm/reject ballots (D-254), withdrawn ones dropped. */
+  ballots: (LoadedRecord & { voterId: string; vote: 'confirm' | 'reject'; reason: string })[];
 }
 
 interface Row {
@@ -94,7 +96,7 @@ export class SectionEvidenceLoader {
     const tuple = Prisma.sql`unnest(${all.map((k) => k.path)}::text[], ${all.map((k) => k.anchor)}::text[], ${all.map((k) => k.sectionHash)}::text[]) AS k(path, anchor, hash)`;
     const on = Prisma.sql`t.path = k.path AND t.anchor = k.anchor AND t."sectionHash" = k.hash`;
 
-    const [checks, confirmations, errors, flags] = await Promise.all([
+    const [checks, confirmations, errors, flags, ballotRows] = await Promise.all([
       db.$queryRaw<
         (Row & {
           checkerKind: ReviewerKind;
@@ -114,6 +116,11 @@ export class SectionEvidenceLoader {
       db.$queryRaw<
         (Row & { reason: string; cause: string; depth: number })[]
       >`SELECT t.* FROM "RecheckFlag" t JOIN ${tuple} ON ${on}`,
+      db.$queryRaw<(Row & { actorId: string; kind: 'confirm' | 'reject'; note: string | null })[]>`
+        SELECT t.id, t.path, t.anchor, t."sectionHash", t."createdAt", t."actorId", t.kind::text AS kind, t.note
+        FROM "Attestation" t JOIN ${tuple} ON ${on}
+        WHERE t.kind IN ('confirm', 'reject')
+          AND NOT EXISTS (SELECT 1 FROM "AttestationEvent" e WHERE e."attestationId" = t.id AND e.status = 'withdrawn')`,
     ]);
     const closedFlagIds = new Set(
       flags.length
@@ -225,11 +232,12 @@ export class SectionEvidenceLoader {
       }
       return out;
     };
-    const [byChecks, byConfirmations, byErrors, byFlags] = [
+    const [byChecks, byConfirmations, byErrors, byFlags, byBallots] = [
       bucket(checks),
       bucket(confirmations),
       bucket(errors),
       bucket(flags),
+      bucket(ballotRows),
     ];
     const iso = (d: Date) => d.toISOString();
     return keys.map((key): LoadedEvidence => {
@@ -300,6 +308,12 @@ export class SectionEvidenceLoader {
               ),
             };
           }),
+        ballots: (byBallots.get(k) ?? []).map((b) => ({
+          ...rekey(b),
+          voterId: b.actorId,
+          vote: b.kind,
+          reason: b.note ?? '',
+        })),
         links: (aliasesOf.get(k) ?? []).map((a) => ({
           oldAnchor: a.anchor,
           oldHash: a.sectionHash,

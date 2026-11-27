@@ -6,6 +6,7 @@ import {
   counts,
   INVALIDATING,
   normalizeSourceRef,
+  pagePeople,
   reportRateLimit,
   sectionKeyOf,
   teamCounts,
@@ -34,11 +35,13 @@ import type {
   AttestationResultDto,
   PageFeedbackDto,
   PageFeedbackInput,
+  PagePeopleDto,
   PeopleDto,
   ReportInput,
   SummaryDto,
 } from './credibility.dto.js';
 
+const PAGE_PEOPLE_LIMIT = 100;
 const PURPOSE = 'For content quality, not for rating people.';
 const REPORT_TITLE = {
   wrong: 'Wrong',
@@ -172,7 +175,10 @@ export class AttestationsService {
     });
     const derived = await this.derive(rows, db);
     const me = identity.user.id;
-    const onCurrent = rows.filter((r) => derived.get(r.id)?.state !== 'on_old_version' && r.kind !== 'report');
+    const onCurrent = rows.filter(
+      (r): r is Attestation & { kind: 'useful' | 'checked' | 'used' } =>
+        derived.get(r.id)?.state !== 'on_old_version' && (r.kind === 'useful' || r.kind === 'checked' || r.kind === 'used'),
+    );
     const acted = rows.some(
       (r) =>
         r.actorId === me &&
@@ -227,6 +233,82 @@ export class AttestationsService {
       purpose: PURPOSE,
       mine,
     };
+  }
+
+  // ---- named people on a page (D-253) ------------------------------------------------------
+
+  /** Humans who reviewed, edited, checked, used, found useful or discussed the page, by name. */
+  async pagePeople(rawPath: string, db: Db = this.db): Promise<Wire<PagePeopleDto>> {
+    const path = wikiPath(rawPath).path;
+    const published = { targetPath: path, state: 'published' as const };
+    const [decisions, proposals, checks, attestations, entries] = await Promise.all([
+      db.decision.findMany({
+        where: { approve: true, reviewerKind: 'person', proposal: published },
+        select: { reviewerId: true, createdAt: true },
+      }),
+      db.proposal.findMany({ where: published, select: { submitterId: true, updatedAt: true } }),
+      db.sourceCheck.findMany({
+        where: { path, checkerKind: 'person' },
+        select: { checkerId: true, createdAt: true },
+      }),
+      db.attestation.findMany({ where: { path, kind: { not: 'report' } } }),
+      db.discussionEvent.findMany({
+        where: { topic: { path } },
+        select: { authorId: true, createdAt: true },
+      }),
+    ]);
+    const derived = await this.derive(attestations, db);
+    const people = pagePeople([
+      ...decisions.map((d) => ({
+        actorId: d.reviewerId,
+        role: 'reviewed' as const,
+        at: d.createdAt,
+      })),
+      ...proposals.map((p) => ({
+        actorId: p.submitterId,
+        role: 'edited' as const,
+        at: p.updatedAt,
+      })),
+      ...checks.map((c) => ({
+        actorId: c.checkerId,
+        role: 'source_check' as const,
+        at: c.createdAt,
+      })),
+      ...attestations.map((a) => ({
+        actorId: a.actorId,
+        role:
+          a.kind === 'confirm'
+            ? ('confirmed' as const)
+            : a.kind === 'reject'
+              ? ('rejected' as const)
+              : (a.kind as 'checked' | 'used' | 'useful'),
+        at: a.createdAt,
+        state: derived.get(a.id)?.state ?? 'active',
+      })),
+      ...entries.map((e) => ({ actorId: e.authorId, role: 'discussed' as const, at: e.createdAt })),
+    ]);
+    const users = new Map(
+      (
+        await db.user.findMany({
+          where: { id: { in: people.map((p) => p.actorId) }, kind: 'human' },
+          select: { id: true, name: true, team: { select: { name: true } } },
+        })
+      ).map((u) => [u.id, u]),
+    );
+    const humans = people.flatMap((p) => {
+      const u = users.get(p.actorId);
+      return u
+        ? [
+            {
+              name: u.name,
+              team: u.team?.name ?? null,
+              roles: p.roles,
+              lastAt: p.lastAt.toISOString(),
+            },
+          ]
+        : [];
+    });
+    return { path, items: humans.slice(0, PAGE_PEOPLE_LIMIT), total: humans.length };
   }
 
   // ---- writes -------------------------------------------------------------------------------

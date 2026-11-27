@@ -14,11 +14,11 @@ export const trustLegend = [
 ] as const satisfies readonly (readonly [Label, string])[];
 
 const spreadWords = [
-  ['checked', 'checked'],
+  ['checked', 'confirmed'],
   ['reviewed', 'reviewed'],
   ['recheck', 'under re-check'],
   ['error', 'confirmed error'],
-  ['not_reviewed', 'not reviewed'],
+  ['not_reviewed', 'initial'],
 ] as const satisfies readonly (readonly [Label, string])[];
 
 export function homeTreeModel(tree: Tree) {

@@ -2,7 +2,7 @@ import { labelMeta } from '@md-wiki/domain';
 import type { Label } from '@md-wiki/domain';
 import { TrustIcon } from './TrustIcon';
 
-type TrustBadgeProps = { label: Label } & (
+type TrustBadgeProps = { label: Label; /** Words with details (D-254), else the label words. */ text?: string } & (
   | { variant: 'inline' }
   | { variant: 'bordered' }
   | { variant: 'link'; href: string; context: string }
@@ -11,7 +11,7 @@ type TrustBadgeProps = { label: Label } & (
 
 export function TrustBadge(props: TrustBadgeProps) {
   const { label, variant } = props;
-  const words = labelMeta[label];
+  const words = props.text ?? labelMeta[label];
   const base = 'inline-flex items-center gap-7px whitespace-nowrap';
   const border = 'rounded-6 border border-edge text-primary';
   const contents = (

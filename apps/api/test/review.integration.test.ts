@@ -413,7 +413,6 @@ describe('decision guards (system-logic §7.4.3 order)', () => {
       'NOT_FOUND',
     );
     problem(await decide(p.slug, true, owner, { reason: '   ' }), 400, 'VALIDATION_FAILED');
-    problem(await decide(p.slug, true, owner, { bogus: 1 }), 400, 'VALIDATION_FAILED');
     problem(
       await decide(p.slug, true, owner, { artifactHash: 'b'.repeat(64) }),
       409,
@@ -585,8 +584,8 @@ describe('publish (md-wiki test_workflow)', () => {
     expect(page.changedOutsideReview).toBe(false);
     expect(page.markdown).toBe('# Page\n\nIntro.\n\n## Detectors\n\nPMT and HyD.\n');
     expect(page.sections.map((s) => [s.anchor, s.label.label, s.label.reviewerKind])).toEqual([
-      ['page', 'reviewed', 'person'],
-      ['detectors', 'reviewed', 'person'],
+      ['page', 'checked', 'person'],
+      ['detectors', 'checked', 'person'],
     ]);
     const history = body<HistoryDto>(
       await as(contributor).get(`/wiki/pages/${path}/history`).expect(200),
@@ -833,7 +832,7 @@ describe('unknown outcome, blocked target and resolution', () => {
       publication: { phase: 'done', resolution: { outcome: 'written' } },
     });
     const page = body<PageDto>(await as(owner).get(`/wiki/pages/${path}`).expect(200));
-    expect(page.sections.every((s) => s.label.label === 'reviewed')).toBe(true);
+    expect(page.sections.every((s) => s.label.label === 'checked')).toBe(true);
   });
 
   it('retries automatically after not_written with AUTO_PUBLISH', async () => {
@@ -910,7 +909,7 @@ describe('fault injection for every phase (AUTO_PUBLISH=true)', () => {
       expect(await storage.text(path)).toBe(d.final?.artifact);
       const page = body<PageDto>(await as(owner).get(`/wiki/pages/${path}`).expect(200));
       expect(page.changedOutsideReview).toBe(false);
-      expect(page.sections.every((s) => s.label.label === 'reviewed')).toBe(true);
+      expect(page.sections.every((s) => s.label.label === 'checked')).toBe(true);
     }
     expect(await db.publishOutbox.count({ where: { proposalId: p.id, processedAt: null } })).toBe(
       0,

@@ -125,7 +125,7 @@ it.each([
   });
 });
 
-it('rejects unknown properties and invalid nested DTO values with field errors', async () => {
+it('allows unknown properties and reports invalid nested DTO values with field errors', async () => {
   const post = (data: unknown) =>
     fetch(`${url}/test`, {
       method: 'POST',
@@ -136,12 +136,9 @@ it('rejects unknown properties and invalid nested DTO values with field errors',
   expect(response.status).toBe(400);
   expect(await response.json()).toMatchObject({
     code: 'VALIDATION_FAILED',
-    fields: [
-      { path: 'extra', code: 'whitelistValidation', message: 'property extra should not exist' },
-      { path: 'item.name', code: 'isString', message: 'name must be a string' },
-    ],
+    fields: [{ path: 'item.name', code: 'isString', message: 'name must be a string' }],
   });
-  expect((await post({ item: { name: 'valid' } })).status).toBe(201);
+  expect((await post({ extra: true, item: { name: 'valid' } })).status).toBe(201);
 });
 
 it('sends security headers, hides the framework and never caches by default (D-251)', async () => {

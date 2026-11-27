@@ -1,5 +1,5 @@
 import type { components } from '@md-wiki/contracts';
-import { citedSources, formatDate, labelMeta } from '@md-wiki/domain';
+import { citedSources, formatDate, labelText } from '@md-wiki/domain';
 
 type S = components['schemas'];
 export type WhyDto = S['WhyDto'];
@@ -58,7 +58,7 @@ export function evidenceRows(evidence: readonly EvidenceDto[]): EvidenceRow[] {
 export function whyModel(why: WhyDto) {
   return {
     label: why.label.label,
-    labelText: labelMeta[why.label.label],
+    labelText: labelText(why.label),
     version: `version ${why.versionLabel}`,
     meaning: why.meaning,
     evidence: evidenceRows(why.evidence),

@@ -112,7 +112,7 @@ it.each([
       name: 'Confocal microscopy',
     }),
   ).toHaveAttribute('href', '/wiki/confocal-microscopy.md');
-  expect(screen.getByRole('img', { name: /^41% checked against source/u })).toBeVisible();
+  expect(screen.getByRole('img', { name: /^41% confirmed/u })).toBeVisible();
   // D-102: the section subline and *What changed* come from the version's publication.
   const row = within(screen.getByRole('table')).getByRole('row', { name: /Confocal microscopy/u });
   expect(row).toHaveTextContent('Detectors');
@@ -155,9 +155,9 @@ it('sends search controls through the generated binding, keeps recheck, and link
   );
   expect(requests.at(-1)?.get('sort')).toBe('trust');
   for (const label of [
-    /^Checked against source/u,
+    /^Confirmed(?! error)/u,
     /^Reviewed/u,
-    /^Not reviewed/u,
+    /^Initial/u,
     /^Confirmed error/u,
   ]) {
     await user.click(screen.getByRole('checkbox', { name: label }));
@@ -382,7 +382,7 @@ it('shows page and section labels, follows section anchors and omits deferred re
     'true',
   );
   expect(within(article).getByRole('group', { name: 'This section: Overview' })).toBeVisible();
-  expect(within(article).getByText('Did this page help with your work?')).toBeVisible();
+  expect(within(article).queryByText('Did this page help with your work?')).not.toBeInTheDocument();
   expect(within(article).queryByText('Changed outside review')).not.toBeInTheDocument();
   const rail = screen.getByRole('complementary', { name: 'About this page' });
   expect(
@@ -402,7 +402,7 @@ it.each(['click', 'Enter', 'Space'] as const)(
     expect(overview).toHaveAttribute('aria-current', 'location');
     const region = within(article).getByRole('region', { name: 'Resolution' });
     const badge = within(region).getByRole('button', {
-      name: /^Resolution: Checked against source/u,
+      name: /^Resolution: Confirmed by/u,
     });
     const user = userEvent.setup();
     if (input === 'click') {

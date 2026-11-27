@@ -60,9 +60,9 @@ it('keeps server order, preserves plain snippet fragments and anchors, and deriv
     meta: 'Updated 20 Nov',
   });
   expect(model.hits[3]?.meta).toBe(
-    'Checked against the LSM 980 manual by 2 people · updated 12 Nov',
+    'Checked against the LSM 980 manual · updated 12 Nov',
   );
-  expect(model.hits[4]?.meta).toBe('Not reviewed');
+  expect(model.hits[4]?.meta).toBe('Initial');
   const first = response.items[0];
   if (!first) throw new Error('Fixture is missing the first hit');
   const error = { ...first, label: { ...first.label, label: 'error' as const, reason: null } };

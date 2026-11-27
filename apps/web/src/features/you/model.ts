@@ -99,9 +99,9 @@ export function youTab(value: unknown): YouTab {
 }
 
 const labelStatus: Record<Label, string> = {
-  checked: 'Checked against source',
+  checked: 'Confirmed',
   reviewed: 'Reviewed',
-  not_reviewed: 'Not reviewed',
+  not_reviewed: 'Initial',
   recheck: 'Under re-check',
   error: 'Confirmed error',
 };

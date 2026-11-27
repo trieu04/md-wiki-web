@@ -22,6 +22,7 @@ import {
   prefsFromRows,
   provenanceGroups,
   queueOrder,
+  pagePeople,
   reciprocalPairs,
   reportRateLimit,
   retentionCutoff,
@@ -488,5 +489,44 @@ describe('source_check.record permission (D-165)', () => {
     expect(
       can({ ...actor, auth: { kind: 'token', scopes: ['read'] } }, 'source_check.record', {}),
     ).toEqual({ ok: false, code: 'FORBIDDEN' });
+  });
+});
+
+describe('pagePeople (D-253)', () => {
+  const at = (day: number) => new Date(Date.UTC(2026, 10, day));
+  it('merges roles per person in display order, newest activity first', () => {
+    expect(
+      pagePeople([
+        { actorId: 'a', role: 'discussed', at: at(1) },
+        { actorId: 'b', role: 'checked', at: at(3), state: 'active' },
+        { actorId: 'a', role: 'reviewed', at: at(2) },
+        { actorId: 'a', role: 'discussed', at: at(1) },
+      ]),
+    ).toEqual([
+      { actorId: 'b', roles: ['checked'], lastAt: at(3) },
+      { actorId: 'a', roles: ['reviewed', 'discussed'], lastAt: at(2) },
+    ]);
+  });
+  it('drops withdrawn attestations but keeps old-version ones', () => {
+    expect(
+      pagePeople([
+        { actorId: 'a', role: 'useful', at: at(5), state: 'withdrawn' },
+        { actorId: 'b', role: 'used', at: at(1), state: 'on_old_version' },
+      ]),
+    ).toEqual([{ actorId: 'b', roles: ['used'], lastAt: at(1) }]);
+  });
+  it('a person with only withdrawn rows is not listed; empty input is empty', () => {
+    expect(pagePeople([{ actorId: 'a', role: 'checked', at: at(1), state: 'withdrawn' }])).toEqual(
+      [],
+    );
+    expect(pagePeople([])).toEqual([]);
+  });
+  it('ties on time order by id', () => {
+    expect(
+      pagePeople([
+        { actorId: 'z', role: 'edited', at: at(1) },
+        { actorId: 'y', role: 'edited', at: at(1) },
+      ]).map((p) => p.actorId),
+    ).toEqual(['y', 'z']);
   });
 });

@@ -9,6 +9,10 @@ import type { Label, LabelThreshold, ReviewerKind, SectionLabelInput } from './l
 
 export const ATTEST_KINDS = ['useful', 'checked', 'used'] as const;
 export type AttestKind = (typeof ATTEST_KINDS)[number];
+/** Confirm/reject ballots (D-254), stored as attestations of these kinds; the reason is required. */
+export const BALLOT_VOTES = ['confirm', 'reject'] as const;
+export type BallotVote = (typeof BALLOT_VOTES)[number];
+export const BALLOT_REASON_MAX = 2000;
 export const REPORT_KINDS = ['wrong', 'outdated', 'unclear', 'source', 'other'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 export const CHECK_RESULTS = ['supports', 'partly', 'contradicts', 'unverifiable'] as const;
@@ -374,7 +378,7 @@ export function attestationIssues(input: {
  * then invalidation of its source ref. Reports without a decision are `open`.
  */
 export function attestationState(
-  a: { kind: AttestKind | 'report'; sectionHash: string },
+  a: { kind: AttestKind | BallotVote | 'report'; sectionHash: string },
   events: readonly { status: AttestationEventStatus }[],
   ctx: { currentHashes: ReadonlySet<string>; invalidated: boolean },
 ): AttestationState {
@@ -452,6 +456,56 @@ export function teamCounts(
     new Set(rows.filter((r) => r.kind === 'useful' && counts(r.state)).map((r) => r.actorId)).size +
     aggregates.filter((a) => a.metric === 'useful').reduce((n, a) => n + a.count, 0);
   return { checked: of('checked'), used: of('used'), useful };
+}
+
+/** What a person did on a page, in display order (D-253). */
+export const PAGE_PERSON_ROLES = [
+  'reviewed',
+  'edited',
+  'confirmed',
+  'rejected',
+  'source_check',
+  'checked',
+  'used',
+  'useful',
+  'discussed',
+] as const;
+export type PagePersonRole = (typeof PAGE_PERSON_ROLES)[number];
+export interface PagePersonRow {
+  actorId: string;
+  role: PagePersonRole;
+  at: Date;
+  /** Attestations only: a withdrawn one is not listed. */
+  state?: AttestationState;
+}
+export interface PagePerson {
+  actorId: string;
+  roles: PagePersonRole[];
+  lastAt: Date;
+}
+/**
+ * Named people on a page (D-253, overrides D-168 for the page list): one entry per person,
+ * roles in display order, newest activity first. Withdrawn attestations are dropped; an
+ * attestation on an old version still lists the person (they did act on the page).
+ */
+export function pagePeople(rows: readonly PagePersonRow[]): PagePerson[] {
+  const byActor = new Map<string, { roles: Set<PagePersonRole>; lastAt: number }>();
+  for (const row of rows) {
+    if (row.state === 'withdrawn') continue;
+    const entry = byActor.get(row.actorId) ?? { roles: new Set(), lastAt: -Infinity };
+    entry.roles.add(row.role);
+    entry.lastAt = Math.max(entry.lastAt, row.at.getTime());
+    byActor.set(row.actorId, entry);
+  }
+  return [...byActor]
+    .map(([actorId, { roles, lastAt }]) => ({
+      actorId,
+      roles: PAGE_PERSON_ROLES.filter((role) => roles.has(role)),
+      lastAt: new Date(lastAt),
+    }))
+    .sort(
+      (x, y) => y.lastAt.getTime() - x.lastAt.getTime() || x.actorId.localeCompare(y.actorId, 'en'),
+    );
 }
 
 /** Reciprocal pairs (D-170): each attested a version the other authored. */
@@ -537,13 +591,16 @@ interface Timed {
 }
 export interface SectionEvidence {
   currentHash: string;
-  reviews: readonly (Timed & { kind: ReviewerKind })[];
+  reviews: readonly (Timed & { kind: ReviewerKind; reviewerId?: string })[];
   sourceChecks: readonly (Timed & {
     checkerKind: ReviewerKind;
     result: SourceCheckResult;
     sourceRef: string;
+    checkerId?: string;
   })[];
-  ownerConfirmations: readonly Timed[];
+  ownerConfirmations: readonly (Timed & { ownerId?: string })[];
+  /** Active confirm/reject ballots (D-254); withdrawn ones are filtered by the caller. */
+  ballots?: readonly (Timed & { voterId: string; vote: 'confirm' | 'reject' })[];
   errors: readonly (Timed & { reason: string })[];
   /** Flags still open (resolved ones are filtered by the caller). */
   flags: readonly (Timed & { reason: string })[];
@@ -624,9 +681,11 @@ export function labelInputFromEvidence(e: SectionEvidence): SectionLabelInput {
           reason: 'Another page contradicts this section',
         })),
     ],
-    reviewedVersions: e.reviews.map((r) =>
-      latestUnverifiable && r.sectionHash === hash ? { ...r, reason: 'source not checkable' } : r,
-    ),
+    reviewedVersions: e.reviews.map(({ reviewerId, ...r }) => ({
+      ...r,
+      ...(reviewerId && { voterId: reviewerId }),
+      ...(latestUnverifiable && r.sectionHash === hash && { reason: 'source not checkable' as const }),
+    })),
     sourceChecks: checks.map((c) => ({
       id: c.id,
       sectionHash: c.sectionHash,
@@ -634,8 +693,21 @@ export function labelInputFromEvidence(e: SectionEvidence): SectionLabelInput {
       checkerKind: c.checkerKind,
       result: c.result,
       valid: c.valid,
+      ...(c.checkerId && { voterId: c.checkerId }),
     })),
-    ownerConfirmations: e.ownerConfirmations.map((o) => ({ ...o, kind: 'person', valid: true })),
+    ownerConfirmations: e.ownerConfirmations.map(({ ownerId, ...o }) => ({
+      ...o,
+      kind: 'person' as const,
+      valid: true,
+      ...(ownerId && { voterId: ownerId }),
+    })),
+    votes: (e.ballots ?? []).map((b) => ({
+      id: b.id,
+      voterId: b.voterId,
+      vote: b.vote,
+      sectionHash: b.sectionHash,
+      time: b.time,
+    })),
     ...(e.threshold && { threshold: e.threshold }),
   };
 }

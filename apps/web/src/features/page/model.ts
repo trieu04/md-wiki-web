@@ -17,11 +17,11 @@ export function editorHref(path: string, section?: string | null) {
 
 const joinNames = new Intl.ListFormat('en-GB');
 const spreadLabels = {
-  checked: 'checked',
+  checked: 'confirmed',
   reviewed: 'reviewed',
   recheck: 'under re-check',
   error: 'with confirmed errors',
-  not_reviewed: 'not reviewed',
+  not_reviewed: 'initial',
 } as const satisfies Record<Label, string>;
 const spreadOrder = ['checked', 'reviewed', 'recheck', 'error', 'not_reviewed'] as const;
 const sectionCount = (n: number) => `${String(n)} ${n === 1 ? 'section' : 'sections'}`;
@@ -157,7 +157,7 @@ export function changedOutsideReviewNote(page: Pick<PageDto, 'changedOutsideRevi
   return page.changedOutsideReview
     ? {
         title: 'Changed outside review',
-        text: 'This page was edited directly in the wiki folder after its last review. Sections that changed show Not reviewed until a reviewer approves them.',
+        text: 'This page was edited directly in the wiki folder after its last review. Sections that changed show Initial until a reviewer approves or a person confirms them.',
       }
     : null;
 }
@@ -175,4 +175,35 @@ export function sectionFor(page: PageDto, anchor: string) {
   return section
     ? { path: page.path, anchor: section.anchor, sectionHash: section.hash, title: section.title }
     : null;
+}
+
+type PagePeopleDto = components['schemas']['PagePeopleDto'];
+type PagePersonRole = PagePeopleDto['items'][number]['roles'][number];
+
+const personRoleText: Record<PagePersonRole, string> = {
+  reviewed: 'Reviewed',
+  edited: 'Edited',
+  confirmed: 'Confirmed',
+  rejected: 'Rejected',
+  source_check: 'Checked a source',
+  checked: 'Checked it',
+  used: 'Used it in practice',
+  useful: 'Found it useful',
+  discussed: 'Discussed',
+};
+
+/** *People on this page* (D-253): name, team and what they did, newest activity first. */
+export function pagePeopleModel(dto: PagePeopleDto) {
+  const more = dto.total - dto.items.length;
+  return {
+    people: dto.items.map(({ name, team, roles, lastAt }, index) => ({
+      key: `${String(index)}:${name}`,
+      name,
+      team,
+      roles: roles.map((role) => personRoleText[role]).join(' · '),
+      lastAt,
+      last: formatDate(new Date(lastAt)),
+    })),
+    more: more > 0 ? `and ${String(more)} more` : null,
+  };
 }

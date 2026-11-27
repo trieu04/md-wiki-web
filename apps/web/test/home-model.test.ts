@@ -13,8 +13,8 @@ it('counts sections from the tree (not pages), and uses the API topic order and 
   ]);
   expect(model.distribution).toMatchObject({
     title: 'Across the wiki · 1,042 sections',
-    caption: '41% checked · 46% reviewed · 3% under re-check · 10% not reviewed',
-    ariaLabel: '41% checked against source, 46% reviewed, 3% under re-check, 10% not reviewed',
+    caption: '41% confirmed · 46% reviewed · 3% under re-check · 10% initial',
+    ariaLabel: '41% confirmed, 46% reviewed, 3% under re-check, 10% initial',
     spread: { checked: 427, reviewed: 479, not_reviewed: 105, recheck: 31, error: 0 },
   });
 });

@@ -476,7 +476,7 @@ describe('F-12 Credibility (§7.7.8)', () => {
       page: 'Confocal microscopy',
       label: 'recheck',
       ariaLabel:
-        '5 sections: 1 checked against source, 2 reviewed, 1 under re-check, 1 not reviewed',
+        '5 sections: 1 confirmed, 2 reviewed, 1 under re-check, 1 initial',
     });
     expect(
       coverageRow({ ...at(visualCredibilityPages.items, 0), oldestUnchecked: null }).oldest,
