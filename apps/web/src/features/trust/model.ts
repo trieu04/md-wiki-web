@@ -221,10 +221,6 @@ export function usedInput(
   };
 }
 
-export function usefulInput(section: SectionTarget, sawCounts: boolean): AttestationInput {
-  return { ...base(section, sawCounts), kind: 'useful' };
-}
-
 export type ReportForm = {
   kind: ReportKind;
   quote: string;
@@ -322,32 +318,6 @@ export function canUndo(attestation: Pick<AttestationDto, 'undoUntil' | 'state'>
       attestation.state === 'open' ||
       attestation.state === 'downweighted')
   );
-}
-
-/** The viewer's active *Useful* on this hash, if any (to show the toggle pressed). */
-export function activeUseful(people: PeopleDto | undefined) {
-  return people?.mine.find((item) => item.kind === 'useful' && item.state === 'active') ?? null;
-}
-
-// ---------- page feedback (F-03) ----------
-
-export type FeedbackAnswer = S['PageFeedbackInput']['answer'];
-export const FEEDBACK_ANSWERS: readonly { value: FeedbackAnswer; label: string }[] = [
-  { value: 'yes', label: 'Yes' },
-  { value: 'partly', label: 'Partly' },
-  { value: 'no', label: 'No' },
-];
-export function feedbackQuestion(answer: FeedbackAnswer | null) {
-  switch (answer) {
-    case 'yes':
-      return 'Thanks. Counted for your team.';
-    case 'partly':
-      return 'Thanks. What was missing? Report it on the section.';
-    case 'no':
-      return 'Sorry. Report the section that let you down so it gets fixed.';
-    default:
-      return 'Did this page help with your work?';
-  }
 }
 
 /** Cited refs offered as choices in *Which source did you check?* (domain rule, §7.7.5). */
