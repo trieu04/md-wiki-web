@@ -17,6 +17,7 @@ import {
 } from '../src/dev/fixtures/reading';
 import { visualQueueItems } from '../src/dev/fixtures/credibility';
 import { credibilityHandlers } from '../src/dev/fixtures/credibility-handlers';
+import { visualGraph } from '../src/dev/fixtures/graph';
 import { createAppRouter } from '../src/router';
 
 const server = setupServer(
@@ -34,6 +35,9 @@ const server = setupServer(
       topic ? { topics: visualTree.topics.filter(({ id }) => id === topic) } : visualTree,
     );
   }),
+  http.get('*/api/v1/wiki/graph', ({ request }) =>
+    HttpResponse.json(visualGraph(new URL(request.url).searchParams)),
+  ),
   http.get('*/api/v1/wiki/recent', () => HttpResponse.json(visualRecent)),
   http.post('*/api/v1/drafts', () => HttpResponse.json(visualDraft(false))),
   http.get('*/api/v1/drafts/:id', () => HttpResponse.json(visualDraft(false))),
@@ -62,6 +66,8 @@ const scrollIntoView = vi.fn();
 beforeEach(() => {
   scrollIntoView.mockClear();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  // jsdom has no 2D canvas; the graph draws nothing but stays interactive.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
     configurable: true,
     value: scrollIntoView,
@@ -670,4 +676,78 @@ it.each([
   expect(password).toHaveValue('sample');
   expect(router.history.location.href).toBe(path);
   expect(JSON.stringify(sessionStorage)).not.toContain('sample');
+});
+
+it('opens the Graph from the top bar: topics, search and the most linked pages (D-256)', async () => {
+  const router = open('/graph');
+  const user = userEvent.setup();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Graph' })).toBeVisible();
+  const nav = screen.getByRole('navigation', { name: 'Wiki' });
+  const link = within(nav).getByRole('link', { name: 'Graph' });
+  expect(link).toHaveAttribute('href', '/graph');
+  expect(link).toHaveAttribute('aria-current', 'page');
+  const canvas = await screen.findByRole('img', { name: /^Graph of \d+ pages · \d+ links\./u });
+  expect(canvas).toHaveAttribute('tabindex', '0');
+  const filters = screen.getByRole('complementary', { name: 'Graph filters' });
+  const topic = within(filters).getByRole('checkbox', {
+    name: new RegExp(`^${visualPageTopic.name}`, 'u'),
+  });
+  expect(topic).toBeChecked();
+  const pageLink = () =>
+    within(within(filters).getByRole('region', { name: 'Most linked pages' })).queryByRole('link', {
+      name: new RegExp(`^${visualPage.title}`, 'u'),
+    });
+  expect(pageLink()).toHaveAttribute('href', `/wiki/${visualPage.path}`);
+  // Hiding the page's topic removes its pages.
+  await user.click(topic);
+  expect(pageLink()).toBeNull();
+  await user.click(topic);
+  await user.type(screen.getByRole('searchbox', { name: 'Search the graph' }), 'zzz-no-match');
+  expect(within(filters).getByRole('region', { name: 'Matching pages' })).toHaveTextContent(
+    'No pages match this search.',
+  );
+  await user.clear(screen.getByRole('searchbox', { name: 'Search the graph' }));
+  await user.click(pageLink() as HTMLElement);
+  expect(router.state.location.pathname).toBe(`/wiki/${visualPage.path}`);
+  // The Page rail links back to the Graph focused on the page; zoom controls are buttons.
+  await user.click(await screen.findByRole('link', { name: 'Open in the full graph' }));
+  expect(router.state.location.search).toEqual({ focus: visualPage.path });
+  expect(await screen.findByRole('button', { name: 'Zoom in' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Fit' })).toBeVisible();
+});
+
+it('shows the local graph in the Page rail with depth 1 or 2 and the page’s direct links', async () => {
+  const graph = vi.fn(({ request }: { request: Request }) => {
+    return HttpResponse.json(visualGraph(new URL(request.url).searchParams));
+  });
+  server.use(http.get('*/api/v1/wiki/graph', graph));
+  open(`/wiki/${visualPage.path}`);
+  const rail = await screen.findByRole('complementary', { name: 'About this page' });
+  const card = await within(rail).findByRole('region', { name: 'Linked pages' });
+  expect(
+    await within(card).findByRole('img', { name: /^Pages within 1 link of this page:/u }),
+  ).toBeVisible();
+  const [sibling] = visualPageTopic.pages.filter(({ path }) => path !== visualPage.path);
+  expect(within(card).getByRole('link', { name: sibling?.title ?? '' })).toHaveAttribute(
+    'href',
+    `/wiki/${sibling?.path ?? ''}`,
+  );
+  expect(within(card).getByText(/^links to \d+ pages · linked from \d+$/u)).toBeVisible();
+  const lastUrl = () => new URL(graph.mock.calls.at(-1)?.[0].request.url ?? 'http://x');
+  expect(lastUrl().searchParams.get('path')).toBe(visualPage.path);
+  expect(lastUrl().searchParams.get('depth')).toBe('1');
+  const group = within(card).getByRole('group', { name: 'Link depth' });
+  await userEvent.setup().click(within(group).getByRole('button', { name: '2 steps' }));
+  expect(within(group).getByRole('button', { name: '2 steps' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(
+    await within(card).findByRole('img', { name: /^Pages within 2 links of this page:/u }),
+  ).toBeVisible();
+  expect(lastUrl().searchParams.get('depth')).toBe('2');
+  expect(within(card).getByRole('link', { name: 'Open in the full graph' })).toHaveAttribute(
+    'href',
+    `/graph?focus=${encodeURIComponent(visualPage.path)}`,
+  );
 });

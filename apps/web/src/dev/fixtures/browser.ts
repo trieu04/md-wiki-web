@@ -25,6 +25,7 @@ import {
 } from './review';
 import { visualAgentMetrics, visualEscalation, visualInbox, visualReviewSettings } from './agent';
 import { credibilityHandlers } from './credibility-handlers';
+import { visualGraph } from './graph';
 import { frameSamples } from './samples';
 import { visualHistory, visualMeta, visualPage, visualPageTopic } from './reading';
 import { adminPage, visualOwnerSession, visualTeams, visualTokens, visualUsers } from './settings';
@@ -56,6 +57,9 @@ const worker = setupWorker(
       topic ? { topics: visualTree.topics.filter(({ id }) => id === topic) } : visualTree,
     );
   }),
+  http.get('/api/v1/wiki/graph', ({ request }) =>
+    HttpResponse.json(visualGraph(new URL(request.url).searchParams)),
+  ),
   http.get('/api/v1/wiki/recent', () => HttpResponse.json(visualRecent)),
   http.get('/api/v1/search', ({ request }) =>
     HttpResponse.json(visualSearch(new URL(request.url).searchParams)),

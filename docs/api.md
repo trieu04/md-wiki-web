@@ -29,7 +29,7 @@ The binding contract is `system-logic.md` (endpoints, DTOs, rules, error codes).
 
 | Group | Paths (under `/api/v1`) | system-logic |
 | --- | --- | --- |
-| Wiki | `/wiki/tree`, `/wiki/pages/{path}`, `…/history`, `…/versions/{label}`, `/wiki/recent`, `/search`, `/context` | §3, §7.1 |
+| Wiki | `/wiki/tree`, `/wiki/graph` (§7.9), `/wiki/pages/{path}`, `…/history`, `…/versions/{label}`, `/wiki/recent`, `/search`, `/context` | §3, §7.1 |
 | Contributions | `/contributions`, `/drafts…` | §7.2 |
 | Review and publish | `/proposals…`, `/ops/blocked…`, `/audit`, `/events` (SSE) | §7.4 |
 | Discussions | `/topics…`, proposal discussions, dispute log | §7.5 |

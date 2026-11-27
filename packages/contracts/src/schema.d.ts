@@ -1476,6 +1476,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wiki/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WikiReadController_graph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wiki/pages/{path}": {
         parameters: {
             query?: never;
@@ -2542,6 +2558,22 @@ export interface components {
             /** Format: date */
             runDate: string;
             runRecord: string;
+        };
+        GraphDto: {
+            edges: components["schemas"]["GraphEdgeDto"][];
+            nodes: components["schemas"]["GraphNodeDto"][];
+        };
+        GraphEdgeDto: {
+            source: string;
+            target: string;
+        };
+        GraphNodeDto: {
+            linksIn: number;
+            linksOut: number;
+            path: string;
+            title: string;
+            topic: components["schemas"]["TopicDto"];
+            unresolved: number;
         };
         HealthDto: {
             /** @enum {string} */
@@ -9890,6 +9922,64 @@ export interface operations {
             };
             /** @description PRECONDITION_FAILED | DISCUSSION_CHANGED | SELF_REVIEW */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    WikiReadController_graph: {
+        parameters: {
+            query?: {
+                depth?: number;
+                path?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphDto"];
+                };
+            };
+            /** @description INVALID_PATH | VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description FORBIDDEN | ACCOUNT_DISABLED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
