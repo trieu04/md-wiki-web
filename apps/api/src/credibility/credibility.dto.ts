@@ -20,12 +20,15 @@ import {
 } from 'class-validator';
 import {
   ATTEST_KINDS,
+  BALLOT_REASON_MAX,
+  BALLOT_VOTES,
   CHECK_RESULTS,
   EDGE_KINDS,
   FEEDBACK_ANSWERS,
   GATE_CAPABILITIES,
   INVALIDATION_KINDS,
   LABEL_ORDER,
+  PAGE_PERSON_ROLES,
   QUEUE_TYPES,
   REPORT_KINDS,
   SOURCE_CHECK_RESULTS,
@@ -329,7 +332,10 @@ export class AttestationDto {
   @ApiProperty({ type: String }) anchor!: string;
   @ApiProperty(nullableString) sectionTitle!: string | null;
   @ApiProperty({ type: String }) versionLabel!: string;
-  @ApiProperty({ enum: [...ATTEST_KINDS, 'report'] }) kind!: (typeof ATTEST_KINDS)[number] | 'report';
+  @ApiProperty({ enum: [...ATTEST_KINDS, ...BALLOT_VOTES, 'report'] }) kind!:
+    | (typeof ATTEST_KINDS)[number]
+    | (typeof BALLOT_VOTES)[number]
+    | 'report';
   @ApiProperty({ type: 'object', additionalProperties: true }) details!: object;
   @ApiProperty({ type: Boolean }) blocking!: boolean;
   @ApiProperty(nullableString) note!: string | null;
@@ -348,6 +354,55 @@ export class PeopleDto {
   @ApiProperty({ type: OldVersionCountDto, nullable: true }) onOldVersion!: OldVersionCountDto | null;
   @ApiProperty({ type: String }) purpose!: string;
   @ApiProperty({ type: [AttestationDto] }) mine!: AttestationDto[];
+}
+class PagePersonDto {
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty(nullableString) team!: string | null;
+  @ApiProperty({ enum: PAGE_PERSON_ROLES, isArray: true })
+  roles!: (typeof PAGE_PERSON_ROLES)[number][];
+  @ApiProperty(timestamp) lastAt!: string;
+}
+/** People who reviewed, edited, checked, used or discussed a page, by name (D-253). */
+export class PagePeopleDto {
+  @ApiProperty({ type: String }) path!: string;
+  @ApiProperty({ type: [PagePersonDto] }) items!: PagePersonDto[];
+  @ApiProperty({ type: 'integer' }) total!: number;
+}
+/** Cast or change a confirm/reject ballot on a section version (D-254). */
+export class BallotInput extends SectionRefInput {
+  @ApiProperty({ enum: BALLOT_VOTES }) @IsIn(BALLOT_VOTES) vote!: (typeof BALLOT_VOTES)[number];
+  @ApiProperty({ type: String, minLength: 1, maxLength: BALLOT_REASON_MAX })
+  @Transform(trimmed)
+  @IsString()
+  @Length(1, BALLOT_REASON_MAX)
+  reason!: string;
+}
+const BALLOT_SOURCES = ['ballot', 'approval', 'source_check', 'owner_confirmation'] as const;
+export class BallotItemDto {
+  /** The attestation id for `source = ballot` (withdraw with `/attestations/{id}/withdraw`), else the record id. */
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty(nullableString) team!: string | null;
+  @ApiProperty({ enum: BALLOT_VOTES }) vote!: (typeof BALLOT_VOTES)[number];
+  @ApiProperty({ enum: BALLOT_SOURCES }) source!: (typeof BALLOT_SOURCES)[number];
+  @ApiProperty({ type: String }) reason!: string;
+  @ApiProperty(timestamp) at!: string;
+  @ApiProperty({ type: Boolean }) mine!: boolean;
+}
+/** Every person's latest vote on the current version of a section, with names (D-254). */
+export class BallotsDto {
+  @ApiProperty({ type: String }) sectionHash!: string;
+  @ApiProperty({ type: 'integer' }) confirms!: number;
+  @ApiProperty({ type: 'integer' }) rejects!: number;
+  @ApiProperty({ type: 'integer' }) net!: number;
+  @ApiProperty({ type: [BallotItemDto] }) items!: BallotItemDto[];
+  @ApiProperty({ type: BallotItemDto, nullable: true }) mine!: BallotItemDto | null;
+  /** Whether the viewer may vote (signed-in human, not the submitter of this version). */
+  @ApiProperty({ type: Boolean }) canVote!: boolean;
+}
+export class BallotResultDto {
+  @ApiProperty({ type: BallotsDto }) ballots!: BallotsDto;
+  @ApiProperty({ type: LabelDto }) label!: LabelDto;
 }
 export class AttestationResultDto {
   @ApiProperty({ type: AttestationDto }) attestation!: AttestationDto;

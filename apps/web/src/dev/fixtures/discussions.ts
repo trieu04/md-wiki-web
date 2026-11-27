@@ -164,10 +164,12 @@ const listItem = ({
   ...item
 }: Detail): S['TopicListItemDto'] => item;
 
-export function visualTopicList(filter: string | null): S['TopicListDto'] {
+export function visualTopicList(filter: string | null, path?: string | null): S['TopicListDto'] {
   const closed = (topic: Detail) => topic.status === 'resolved' || topic.status === 'rejected';
-  const items = visualTopics.filter((topic) =>
-    filter === 'all' ? true : filter === 'closed' ? closed(topic) : !closed(topic),
+  const items = visualTopics.filter(
+    (topic) =>
+      (!path || topic.path === path) &&
+      (filter === 'all' ? true : filter === 'closed' ? closed(topic) : !closed(topic)),
   );
   return { items: items.map(listItem), nextCursor: null, counts };
 }

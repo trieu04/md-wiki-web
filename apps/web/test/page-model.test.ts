@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { visualHistory, visualPage, visualPageTopic } from '../src/dev/fixtures/reading';
 import type { PageDto } from '../src/features/markdown/model';
 import {
+  pagePeopleModel,
   historyModel,
   pageArticleModel,
   pageHeaderModel,
@@ -20,8 +21,8 @@ describe('reading view models', () => {
       status: '1 section under re-check',
       spread: {
         counts: visualPage.pageLabel.spread,
-        ariaLabel: '5 sections: 1 checked, 2 reviewed, 1 under re-check, 1 not reviewed',
-        caption: '1 checked · 2 reviewed · 1 not reviewed',
+        ariaLabel: '5 sections: 1 confirmed, 2 reviewed, 1 under re-check, 1 initial',
+        caption: '1 confirmed · 2 reviewed · 1 initial',
       },
     });
   });
@@ -36,7 +37,7 @@ describe('reading view models', () => {
     expect(header).toMatchObject({
       maintainers: null,
       usedBy: null,
-      status: 'Not reviewed',
+      status: 'Initial',
       spread: null,
     });
     expect(
@@ -158,4 +159,36 @@ it('keeps newest-first history across cursor pages and formats capture times in 
     { ...older, captured: '22 Nov 2026, 18:04 UTC' },
   ]);
   expect(historyModel([{ items: [], nextCursor: null }])).toEqual([]);
+});
+
+it('People on this page: roles in words, formatted date, and a remainder line (D-253)', () => {
+  const model = pagePeopleModel({
+    path: 'a.md',
+    total: 3,
+    items: [
+      {
+        name: 'Mai',
+        team: 'Imaging',
+        roles: ['reviewed', 'discussed'],
+        lastAt: '2026-11-20T10:00:00Z',
+      },
+      {
+        name: 'Mai',
+        team: null,
+        roles: ['source_check', 'checked', 'used', 'useful', 'edited'],
+        lastAt: '2026-11-01T10:00:00Z',
+      },
+    ],
+  });
+  expect(model.people.map((p) => p.roles)).toEqual([
+    'Reviewed · Discussed',
+    'Checked a source · Checked it · Used it in practice · Found it useful · Edited',
+  ]);
+  expect(new Set(model.people.map((p) => p.key)).size).toBe(2);
+  expect(model.people[0]?.last).toBe('20 Nov');
+  expect(model.more).toBe('and 1 more');
+  expect(pagePeopleModel({ path: 'a.md', total: 0, items: [] })).toEqual({
+    people: [],
+    more: null,
+  });
 });

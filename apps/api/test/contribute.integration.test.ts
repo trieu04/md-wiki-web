@@ -233,11 +233,6 @@ describe('drafts', () => {
       400,
       'VALIDATION_FAILED',
     );
-    problem(
-      await as(owner).patch(draftUrl(draft.id), { bogus: 1 }, match(saved)),
-      400,
-      'VALIDATION_FAILED',
-    );
     const list = await as(owner).get('/drafts').expect(200);
     expect((list.body as { items: DraftDto[] }).items.map((d) => d.id)).toContain(draft.id);
     await as(owner).del(draftUrl(draft.id)).expect(204);

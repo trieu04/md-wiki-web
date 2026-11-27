@@ -58,6 +58,29 @@ export function visualWhy(anchor: string): S['WhyDto'] | null {
   };
 }
 
+/** *People on this page* (D-253). */
+export function visualPagePeople(path: string): S['PagePeopleDto'] {
+  return {
+    path,
+    total: 3,
+    items: [
+      {
+        name: 'Mai Nguyen',
+        team: 'Imaging core',
+        roles: ['reviewed', 'discussed'],
+        lastAt: '2026-04-28T09:12:00Z',
+      },
+      {
+        name: 'Tom Becker',
+        team: 'Neuro lab',
+        roles: ['source_check', 'used'],
+        lastAt: '2026-04-21T15:40:00Z',
+      },
+      { name: 'Ana Ruiz', team: null, roles: ['useful'], lastAt: '2026-04-02T08:05:00Z' },
+    ],
+  };
+}
+
 export function visualPeople(reveal: boolean): S['PeopleDto'] {
   const hidden = !reveal;
   return {
@@ -355,4 +378,46 @@ export const visualGates: S['CredibilityGatesDto'] = {
     updatedBy: null,
     description,
   })),
+};
+
+/** Confirm/reject votes on a section (D-254). */
+export const visualBallots: S['BallotsDto'] = {
+  sectionHash: 'a'.repeat(64),
+  confirms: 2,
+  rejects: 1,
+  net: 1,
+  items: [
+    {
+      id: 'ballot-1',
+      name: 'Lan Pham',
+      team: 'Imaging core',
+      vote: 'confirm',
+      source: 'ballot',
+      reason: 'Matches Table 2.1 in the vendor datasheet.',
+      at: '2026-11-20T09:00:00.000Z',
+      mine: false,
+    },
+    {
+      id: 'ballot-2',
+      name: 'Minh Tran',
+      team: null,
+      vote: 'reject',
+      source: 'ballot',
+      reason: 'The gain range changed in the 2025 firmware.',
+      at: '2026-11-18T14:30:00.000Z',
+      mine: false,
+    },
+    {
+      id: 'pub-1:detectors',
+      name: 'Hoa Nguyen',
+      team: 'Imaging core',
+      vote: 'confirm',
+      source: 'approval',
+      reason: 'Approved the change',
+      at: '2026-11-12T08:00:00.000Z',
+      mine: false,
+    },
+  ],
+  mine: null,
+  canVote: true,
 };

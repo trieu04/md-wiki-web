@@ -306,3 +306,13 @@ export function pageOptions(
 export function sectionHref(topic: { path: string; anchor: string | null }) {
   return `${pageHref(topic.path)}${topic.anchor ? `#${encodeURIComponent(topic.anchor)}` : ''}`;
 }
+
+/** A topic in the page's *Discussions* card (D-253): where on the page, status, replies, age. */
+export function pageTopicRow(item: TopicListItemDto, now: Date) {
+  const row = topicRow(item, now);
+  return {
+    ...row,
+    where: item.sectionTitle ?? (item.anchor ? `#${item.anchor}` : 'Whole page'),
+    href: discussionsHref({ filter: 'all', topic: item.id }),
+  };
+}

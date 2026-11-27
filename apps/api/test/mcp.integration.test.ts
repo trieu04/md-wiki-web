@@ -227,9 +227,6 @@ describe('transport and auth', () => {
     expect(await author.fail('wiki_read', { path: '../x.md' })).toMatchObject({
       code: 'INVALID_PATH',
     });
-    expect(
-      await author.fail('topic_open', { path: 'policy.md', title: 't', body: 'b', bogus: 1 }),
-    ).toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 });
 

@@ -191,6 +191,8 @@ Source: `md-wiki/docs/research/page-credibility.md` and `page-credibility-resear
 
 ### Label precedence (computed by the API)
 
+> **Trust labels v2 (D-254) supersedes rows 3–5 below:** *Confirmed error* → *Under re-check* (also when confirms − rejects < 0) → *Confirmed by N people* (net > 0; any person but the submitter votes with a reason; a person's approval counts as a confirm) → *Reviewed by Agent / by a person* → *Initial*. See system-logic §7.7.2a.
+
 | Order | Condition | Label |
 | --- | --- | --- |
 | 1 | Confirmed error not yet corrected, or a pinned KUT is red (when KUT exists) | **Confirmed error** (date) |

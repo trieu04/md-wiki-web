@@ -76,7 +76,7 @@ it('toggles checked and unchecked checkboxes and switches with Space', async () 
       initiallyChecked,
     );
   }
-  await user.click(gallery('Checkbox/checked').getByText('Checked against source'));
+  await user.click(gallery('Checkbox/checked').getByText('Confirmed'));
   expect(gallery('Checkbox/checked').getByRole('checkbox')).not.toBeChecked();
 });
 

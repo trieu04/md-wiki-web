@@ -7,6 +7,7 @@ import { ApiProblemResponse } from '../common/problem.dto.js';
 import { InputBody, InputParams, InputQuery } from '../common/validation.js';
 import { apiPagination, apiWikiPath } from '../wiki/read.dto.js';
 import { AttestationsService } from './attestations.service.js';
+import { BallotsService } from './ballots.service.js';
 import {
   ActivityDto,
   ActivityInput,
@@ -15,6 +16,9 @@ import {
   AttestationDto,
   AttestationInput,
   AttestationResultDto,
+  BallotInput,
+  BallotResultDto,
+  BallotsDto,
   CredibilityGateDto,
   CredibilityGatesDto,
   CredibilityPagesDto,
@@ -33,6 +37,7 @@ import {
   OwnerConfirmationInput,
   PageFeedbackDto,
   PageFeedbackInput,
+  PagePeopleDto,
   PeopleDto,
   PeopleInput,
   QueueInput,
@@ -126,7 +131,18 @@ export class SectionsController {
   constructor(
     @Inject(EvidenceService) private readonly evidence: EvidenceService,
     @Inject(AttestationsService) private readonly attestations: AttestationsService,
+    @Inject(BallotsService) private readonly ballots: BallotsService,
   ) {}
+
+  @Get(':path/:anchor/ballots')
+  @apiWikiPath()
+  @ApiParam({ name: 'anchor', type: String })
+  @ApiOkResponse({ type: BallotsDto })
+  @ApiProblemResponse('NOT_FOUND')
+  @ApiProblemResponse('INVALID_PATH', 'VALIDATION_FAILED')
+  ballotList(@Req() req: AuthRequest, @Param('path') path: string, @Param('anchor') anchor: string) {
+    return this.ballots.list(principal(req), path, anchor);
+  }
 
   @Get(':path/:anchor/why')
   @apiWikiPath()
@@ -161,12 +177,41 @@ export class SectionsController {
   }
 }
 
+/** Named people on a page (D-253): signed-in readers only. */
+@Controller('wiki/pages')
+@Requires('wiki.read')
+@Authenticated()
+export class PagePeopleController {
+  constructor(@Inject(AttestationsService) private readonly attestations: AttestationsService) {}
+
+  @Get(':path/people')
+  @apiWikiPath()
+  @ApiOkResponse({ type: PagePeopleDto })
+  @ApiProblemResponse('INVALID_PATH')
+  people(@Param('path') path: string) {
+    return this.attestations.pagePeople(path);
+  }
+}
+
 /** Reader actions (system-logic §7.7.6). */
 @Controller()
 @Requires('wiki.read')
 @Authenticated()
 export class ReaderActionsController {
-  constructor(@Inject(AttestationsService) private readonly attestations: AttestationsService) {}
+  constructor(
+    @Inject(AttestationsService) private readonly attestations: AttestationsService,
+    @Inject(BallotsService) private readonly ballots: BallotsService,
+  ) {}
+
+  @ApiBody({ type: BallotInput })
+  @Post('ballots')
+  @ApiCreatedResponse({ type: BallotResultDto })
+  @ApiProblemResponse('NOT_FOUND')
+  @ApiProblemResponse('SECTION_CHANGED', 'ALREADY_EXISTS')
+  @ApiProblemResponse('INVALID_PATH', 'VALIDATION_FAILED')
+  vote(@Req() req: AuthRequest, @InputBody(BallotInput) input: BallotInput) {
+    return this.ballots.vote(principal(req), input);
+  }
 
   @ApiBody({ type: AttestationInput })
   @Post('attestations')

@@ -10,3 +10,9 @@ export function userInitials(name?: string): string {
     .map((word) => Array.from(word)[0]?.toUpperCase())
     .join('');
 }
+
+/** TopBar › *Browse*: the first page of the first topic in the wiki tree (API order). */
+export function browseHref(tree?: { topics: readonly { pages: readonly { path: string }[] }[] }) {
+  const path = tree?.topics.find((topic) => topic.pages.length > 0)?.pages[0]?.path;
+  return path ? wikiPageHref(path) : undefined;
+}

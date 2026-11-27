@@ -751,6 +751,8 @@ enum AttestationKind {
   checked
   used
   report
+  confirm
+  reject
 }
 
 enum AttestationStatus {

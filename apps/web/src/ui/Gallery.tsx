@@ -153,16 +153,16 @@ function GalleryContent() {
           <SpreadBar
             size="md"
             spread={{ checked: 41, reviewed: 46, recheck: 3, not_reviewed: 10 }}
-            ariaLabel="41% checked against source, 46% reviewed, 3% under re-check, 10% not reviewed"
-            caption="41% checked · 46% reviewed · 3% under re-check · 10% not reviewed"
+            ariaLabel="41% confirmed, 46% reviewed, 3% under re-check, 10% initial"
+            caption="41% confirmed · 46% reviewed · 3% under re-check · 10% initial"
           />
         </Example>
         <Example id="SpreadBar/sm">
           <SpreadBar
             size="sm"
             spread={{ checked: 1, reviewed: 2, recheck: 1, not_reviewed: 1 }}
-            ariaLabel="5 sections: 1 checked, 2 reviewed, 1 under re-check, 1 not reviewed"
-            caption="1 checked · 2 reviewed · 1 not reviewed"
+            ariaLabel="5 sections: 1 confirmed, 2 reviewed, 1 under re-check, 1 initial"
+            caption="1 confirmed · 2 reviewed · 1 initial"
           />
         </Example>
       </section>

@@ -13,6 +13,39 @@ export interface LabelDto {
   since: string | null;
   reviewerKind: ReviewerKind | null;
   reason: string | null;
+  /** Net confirmations (confirms − rejects) when the label is `checked` (*Confirmed*), else absent. */
+  confirmedBy?: number;
+}
+
+/**
+ * One person's latest ballot on a section version (Trust labels v2, D-254): an explicit
+ * confirm/reject, a human approval of the proposal that published it, a human `supported` source
+ * check or an owner confirmation (all count as confirm). Only the latest per voter counts.
+ */
+export interface Vote {
+  id: string;
+  voterId: string;
+  vote: 'confirm' | 'reject';
+  sectionHash: string;
+  time: string;
+}
+
+const byTime = (votes: readonly Vote[]) =>
+  [...votes].sort((a, b) => (timeKey(a.time) < timeKey(b.time) ? -1 : timeKey(a.time) > timeKey(b.time) ? 1 : 0));
+
+/** Latest vote per voter on `hash` and the net tally (confirms − rejects). */
+export function tallyVotes(votes: readonly Vote[], hash: string) {
+  const latest = new Map<string, Vote>();
+  for (const v of votes) {
+    if (v.sectionHash !== hash) continue;
+    const prev = latest.get(v.voterId);
+    if (!prev || timeKey(v.time) > timeKey(prev.time) || (timeKey(v.time) === timeKey(prev.time) && v.id > prev.id))
+      latest.set(v.voterId, v);
+  }
+  const current = [...latest.values()];
+  const confirms = current.filter((v) => v.vote === 'confirm');
+  const rejects = current.filter((v) => v.vote === 'reject');
+  return { current, confirms, rejects, net: confirms.length - rejects.length };
 }
 
 interface Evidence {
@@ -22,6 +55,8 @@ interface Evidence {
 }
 interface AttributedEvidence extends Evidence {
   kind: ReviewerKind;
+  /** The accountable person, when known (votes are counted per person; defaults to the record id). */
+  voterId?: string;
 }
 interface Issue extends AttributedEvidence {
   reason: string;
@@ -33,6 +68,7 @@ interface SourceCheck extends Evidence {
   checkerKind: ReviewerKind;
   result: 'supported' | 'not_supported' | 'unverifiable';
   valid: boolean;
+  voterId?: string;
 }
 
 /**
@@ -56,6 +92,8 @@ export interface SectionLabelInput {
   reviewedVersions: readonly ReviewedVersion[];
   sourceChecks: readonly SourceCheck[];
   ownerConfirmations: readonly (AttributedEvidence & { valid: boolean })[];
+  /** Ballots (D-254). Net > 0 gives *Confirmed*, net < 0 gives *Under re-check*. */
+  votes?: readonly Vote[];
   threshold?: LabelThreshold;
 }
 
@@ -95,31 +133,59 @@ function pick<T extends AttributedEvidence>(
   return best;
 }
 
+/**
+ * Every vote of a section (D-254): explicit ballots plus the accountable human acts that count as a
+ * confirm: a person's approval of the proposal that published the version, a person's valid
+ * `supported` source check, a valid owner confirmation.
+ */
+export function implicitVotes(input: SectionLabelInput): Vote[] {
+  const confirm = (r: { id: string; sectionHash: string; time: string; voterId?: string }): Vote => ({
+    id: r.id,
+    voterId: r.voterId ?? r.id,
+    vote: 'confirm',
+    sectionHash: r.sectionHash,
+    time: r.time,
+  });
+  return [
+    ...input.reviewedVersions.filter((r) => r.kind === 'person').map(confirm),
+    ...input.sourceChecks
+      .filter((c) => c.valid && c.result === 'supported' && c.checkerKind === 'person')
+      .map(confirm),
+    ...input.ownerConfirmations.filter((c) => c.valid).map(confirm),
+    ...(input.votes ?? []),
+  ];
+}
+
 export function computeSectionLabel(input: SectionLabelInput): LabelDto {
   const hash = input.currentHash;
+  const tally = tallyVotes(implicitVotes(input), hash);
+  const rejected: Issue[] =
+    tally.net < 0
+      ? [
+          {
+            id: tally.rejects[0]?.id ?? 'votes',
+            sectionHash: hash,
+            time: byTime(tally.rejects)[0]?.time ?? '',
+            kind: 'person',
+            reason: `Rejected by ${String(tally.rejects.length)} ${tally.rejects.length === 1 ? 'person' : 'people'}${tally.confirms.length ? `, confirmed by ${String(tally.confirms.length)}` : ''}`,
+          },
+        ]
+      : [];
   for (const [label, issues] of [
     ['error', input.confirmedErrors],
-    ['recheck', input.openRecheckReasons],
+    ['recheck', [...input.openRecheckReasons, ...rejected]],
   ] as const) {
     const issue = pick(issues, hash, 'earliest');
     if (issue) return { label, since: issue.time, reviewerKind: null, reason: issue.reason };
   }
 
+  if (tally.net > 0 && meetsThreshold(input.threshold)) {
+    const since = byTime(tally.confirms).at(-1)?.time ?? null;
+    return { label: 'checked', since, reviewerKind: 'person', reason: null, confirmedBy: tally.net };
+  }
+
   const review = pick(input.reviewedVersions, hash, 'latest');
   if (!review) return { label: 'not_reviewed', since: null, reviewerKind: null, reason: null };
-
-  const checked = pick(
-    [
-      ...input.sourceChecks
-        .filter((c) => c.valid && c.result === 'supported' && c.checkerKind === 'person')
-        .map((c) => ({ ...c, kind: c.checkerKind })),
-      ...input.ownerConfirmations.filter((c) => c.valid),
-    ],
-    hash,
-    'latest',
-  );
-  if (checked && meetsThreshold(input.threshold))
-    return { label: 'checked', since: checked.time, reviewerKind: checked.kind, reason: null };
   return {
     label: 'reviewed',
     since: review.time,

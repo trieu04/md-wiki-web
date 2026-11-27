@@ -1,6 +1,6 @@
 import { applyDecorators } from '@nestjs/common';
 import { LABEL_ORDER, type Label } from '@md-wiki/domain';
-import { ApiParam, ApiProperty, ApiQuery, type ApiPropertyOptions } from '@nestjs/swagger';
+import { ApiParam, ApiProperty, ApiPropertyOptional, ApiQuery, type ApiPropertyOptions } from '@nestjs/swagger';
 import { Transform, type TransformFnParams } from 'class-transformer';
 import {
   Allow,
@@ -127,6 +127,8 @@ export class LabelDto {
   @ApiProperty({ enum: ['agent', 'person'], nullable: true }) reviewerKind!:
     'agent' | 'person' | null;
   @ApiProperty(nullableString) reason!: string | null;
+  /** Net confirmations (confirms − rejects) when the label is `checked` (*Confirmed*), D-254. */
+  @ApiPropertyOptional({ type: 'integer', minimum: 1 }) confirmedBy?: number;
 }
 class SectionWarningDto {
   @ApiProperty({ type: String }) reason!: string;

@@ -5790,6 +5790,85 @@
         ]
       }
     },
+    "/api/v1/sections/{path}/{anchor}/ballots": {
+      "get": {
+        "operationId": "SectionsController_ballotList",
+        "parameters": [
+          {
+            "name": "anchor",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "required": true,
+            "in": "path",
+            "description": "URL-encoded wiki path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BallotsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_PATH | VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN | ACCOUNT_DISABLED | CSRF_INVALID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Sections"
+        ]
+      }
+    },
     "/api/v1/sections/{path}/{anchor}/why": {
       "get": {
         "operationId": "SectionsController_why",
@@ -5965,6 +6044,148 @@
         },
         "tags": [
           "Sections"
+        ]
+      }
+    },
+    "/api/v1/wiki/pages/{path}/people": {
+      "get": {
+        "operationId": "PagePeopleController_people",
+        "parameters": [
+          {
+            "name": "path",
+            "required": true,
+            "in": "path",
+            "description": "URL-encoded wiki path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagePeopleDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_PATH",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN | ACCOUNT_DISABLED | CSRF_INVALID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "PagePeople"
+        ]
+      }
+    },
+    "/api/v1/ballots": {
+      "post": {
+        "operationId": "ReaderActionsController_vote",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BallotInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BallotResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_PATH | VALIDATION_FAILED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN | ACCOUNT_DISABLED | CSRF_INVALID",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SECTION_CHANGED | ALREADY_EXISTS",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ReaderActions"
         ]
       }
     },
@@ -9149,6 +9370,10 @@
           "reason": {
             "type": "string",
             "nullable": true
+          },
+          "confirmedBy": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "required": [
@@ -14382,6 +14607,101 @@
           "added"
         ]
       },
+      "BallotItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "team": {
+            "type": "string",
+            "nullable": true
+          },
+          "vote": {
+            "type": "string",
+            "enum": [
+              "confirm",
+              "reject"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "ballot",
+              "approval",
+              "source_check",
+              "owner_confirmation"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mine": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "team",
+          "vote",
+          "source",
+          "reason",
+          "at",
+          "mine"
+        ]
+      },
+      "BallotsDto": {
+        "type": "object",
+        "properties": {
+          "sectionHash": {
+            "type": "string"
+          },
+          "confirms": {
+            "type": "integer"
+          },
+          "rejects": {
+            "type": "integer"
+          },
+          "net": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BallotItemDto"
+            }
+          },
+          "mine": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BallotItemDto"
+              }
+            ]
+          },
+          "canVote": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sectionHash",
+          "confirms",
+          "rejects",
+          "net",
+          "items",
+          "mine",
+          "canVote"
+        ]
+      },
       "EvidenceDto": {
         "type": "object",
         "properties": {
@@ -14627,6 +14947,8 @@
               "useful",
               "checked",
               "used",
+              "confirm",
+              "reject",
               "report"
             ]
           },
@@ -14751,6 +15073,116 @@
           "onOldVersion",
           "purpose",
           "mine"
+        ]
+      },
+      "PagePersonDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "team": {
+            "type": "string",
+            "nullable": true
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "reviewed",
+                "edited",
+                "confirmed",
+                "rejected",
+                "source_check",
+                "checked",
+                "used",
+                "useful",
+                "discussed"
+              ]
+            }
+          },
+          "lastAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "name",
+          "team",
+          "roles",
+          "lastAt"
+        ]
+      },
+      "PagePeopleDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PagePersonDto"
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "items",
+          "total"
+        ]
+      },
+      "BallotInput": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "anchor": {
+            "type": "string"
+          },
+          "sectionHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "vote": {
+            "type": "string",
+            "enum": [
+              "confirm",
+              "reject"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "path",
+          "anchor",
+          "sectionHash",
+          "vote",
+          "reason"
+        ]
+      },
+      "BallotResultDto": {
+        "type": "object",
+        "properties": {
+          "ballots": {
+            "$ref": "#/components/schemas/BallotsDto"
+          },
+          "label": {
+            "$ref": "#/components/schemas/LabelDto"
+          }
+        },
+        "required": [
+          "ballots",
+          "label"
         ]
       },
       "CheckedSourceInput": {

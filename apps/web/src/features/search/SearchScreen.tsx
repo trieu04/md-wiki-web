@@ -38,7 +38,7 @@ function Result({ hit }: { hit: ReturnType<typeof searchModel>['hits'][number] }
         <a href={hit.href} className="text-16 font-semibold no-underline">
           {hit.pageTitle} <span className="font-medium text-muted">› {hit.sectionTitle}</span>
         </a>
-        <TrustBadge label={hit.label} variant="bordered" />
+        <TrustBadge label={hit.label} text={hit.labelText} variant="bordered" />
       </div>
       <p className="text-body-strong">
         {hit.snippet.map(({ before, hit, after }, index) => (

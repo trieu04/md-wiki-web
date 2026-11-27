@@ -108,7 +108,12 @@ const worker = setupWorker(
     ),
   ),
   http.get('/api/v1/topics', ({ request }) =>
-    HttpResponse.json(visualTopicList(new URL(request.url).searchParams.get('filter'))),
+    HttpResponse.json(
+      visualTopicList(
+        new URL(request.url).searchParams.get('filter'),
+        new URL(request.url).searchParams.get('path'),
+      ),
+    ),
   ),
   http.get('/api/v1/topics/:id', ({ params }) => {
     const topic = visualTopic(String(params.id));

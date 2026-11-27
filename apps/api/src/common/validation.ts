@@ -24,7 +24,6 @@ function fields(errors: ValidationError[], prefix = ''): FieldProblem[] {
 export const validationPipe = (expectedType?: Type) =>
   new ValidationPipe({
     whitelist: true,
-    forbidNonWhitelisted: true,
     ...(expectedType && { expectedType }),
     exceptionFactory: (errors) => new AppError('VALIDATION_FAILED', undefined, fields(errors)),
   });

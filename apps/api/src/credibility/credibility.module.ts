@@ -11,11 +11,13 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { WikiModule } from '../wiki/wiki.module.js';
 import { AttestationsService } from './attestations.service.js';
+import { BallotsService } from './ballots.service.js';
 import {
   CredibilityAdminController,
   CredibilityQueueController,
   EvidenceController,
   MeCredibilityController,
+  PagePeopleController,
   ReaderActionsController,
   SectionsController,
 } from './credibility.controller.js';
@@ -44,6 +46,7 @@ const DAILY_JOBS = ['copy_candidates', 'relation_candidates', 'credibility_score
   controllers: [
     EvidenceController,
     SectionsController,
+    PagePeopleController,
     ReaderActionsController,
     MeCredibilityController,
     CredibilityQueueController,
@@ -53,6 +56,7 @@ const DAILY_JOBS = ['copy_candidates', 'relation_candidates', 'credibility_score
     CredibilityCore,
     EvidenceService,
     AttestationsService,
+    BallotsService,
     QueueService,
     CredibilityGates,
     CredibilityMaintenance,

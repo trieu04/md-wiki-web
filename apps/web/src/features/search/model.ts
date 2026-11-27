@@ -1,5 +1,5 @@
 import type { components, operations } from '@md-wiki/contracts';
-import { formatDate, LABEL_ORDER, labelMeta } from '@md-wiki/domain';
+import { formatDate, LABEL_ORDER, labelMeta, labelText } from '@md-wiki/domain';
 import type { Label } from '@md-wiki/domain';
 import { wikiPageHref } from '../navigation/model';
 
@@ -75,11 +75,9 @@ function hitMeta({ label, meta }: Hit) {
   const updated = `updated ${format(meta.updatedAt)}`;
   switch (label.label) {
     case 'checked':
-      return meta.sourceName
-        ? `Checked against ${meta.sourceName}${meta.checkedBy ? ` by ${String(meta.checkedBy)} ${meta.checkedBy === 1 ? 'person' : 'people'}` : ''} · ${updated}`
-        : `${labelMeta.checked} · ${updated}`;
+      return `${meta.sourceName ? `Checked against ${meta.sourceName} · ` : ''}${updated}`;
     case 'reviewed':
-      return `Reviewed${label.since ? ` ${format(label.since)}` : ''} · not yet checked against a source`;
+      return `Reviewed${label.since ? ` ${format(label.since)}` : ''} · not yet confirmed by a person`;
     case 'not_reviewed':
       return labelMeta.not_reviewed;
     default:
@@ -106,6 +104,7 @@ export function searchModel({ total, pageCount, items }: SearchResponse) {
       pageTitle,
       sectionTitle,
       label: label.label,
+      labelText: labelText(label),
       snippet,
       warning,
       meta: hitMeta(hit),

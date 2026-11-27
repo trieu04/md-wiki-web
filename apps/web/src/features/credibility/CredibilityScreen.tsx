@@ -332,9 +332,9 @@ function CoveragePanel() {
 }
 
 const LABEL_TEXT = {
-  checked: 'Checked against source',
+  checked: 'Confirmed',
   reviewed: 'Reviewed',
-  not_reviewed: 'Not reviewed',
+  not_reviewed: 'Initial',
   recheck: 'Under re-check',
   error: 'Confirmed error',
 } as const;
