@@ -63,18 +63,32 @@ const qualityOutput = validator.getSchema<QualityCheckOutput>('quality_check.out
 const agentInput = validator.compile<AgentReviewInput>(agentInputSchema);
 const agentOutput = validator.getSchema<AgentReviewOutput>('agent_review.output.schema.json');
 const retractionInput = validator.compile<RetractionCheckInput>(retractionInputSchema);
-const retractionOutput = validator.getSchema<RetractionCheckOutput>('retraction_check.output.schema.json');
+const retractionOutput = validator.getSchema<RetractionCheckOutput>(
+  'retraction_check.output.schema.json',
+);
 const copyInput = validator.compile<CopyCandidatesInput>(copyInputSchema);
 const copyOutput = validator.getSchema<CopyCandidatesOutput>('copy_candidates.output.schema.json');
 const relationInput = validator.compile<RelationCandidatesInput>(relationInputSchema);
-const relationOutput = validator.getSchema<RelationCandidatesOutput>('relation_candidates.output.schema.json');
+const relationOutput = validator.getSchema<RelationCandidatesOutput>(
+  'relation_candidates.output.schema.json',
+);
 const scoreInput = validator.compile<CredibilityScoreInput>(scoreInputSchema);
-const scoreOutput = validator.getSchema<CredibilityScoreOutput>('credibility_score.output.schema.json');
+const scoreOutput = validator.getSchema<CredibilityScoreOutput>(
+  'credibility_score.output.schema.json',
+);
 const jobResult = validator.compile<JobResult>(resultSchema);
 const jobError = validator.compile<Extract<JobResult, { status: 'failed' }>['error']>(
   resultSchema.$defs.JobError,
 );
-if (!pingOutput || !qualityOutput || !agentOutput || !retractionOutput || !copyOutput || !relationOutput || !scoreOutput)
+if (
+  !pingOutput ||
+  !qualityOutput ||
+  !agentOutput ||
+  !retractionOutput ||
+  !copyOutput ||
+  !relationOutput ||
+  !scoreOutput
+)
   throw new Error('job output schemas did not compile');
 
 function read<T>(validate: ValidateFunction<T>, body: unknown, prefix = ''): T {
@@ -98,14 +112,22 @@ export const readQualityOutput = (body: unknown): QualityCheckOutput =>
 export const readAgentInput = (body: unknown): AgentReviewInput => read(agentInput, body);
 export const readAgentOutput = (body: unknown): AgentReviewOutput =>
   read(agentOutput, body, 'output.');
-export const readRetractionCheckInput = (body: unknown): RetractionCheckInput => read(retractionInput, body);
-export const readRetractionCheckOutput = (body: unknown): RetractionCheckOutput => read(retractionOutput, body, 'output.');
-export const readCopyCandidatesInput = (body: unknown): CopyCandidatesInput => read(copyInput, body);
-export const readCopyCandidatesOutput = (body: unknown): CopyCandidatesOutput => read(copyOutput, body, 'output.');
-export const readRelationCandidatesInput = (body: unknown): RelationCandidatesInput => read(relationInput, body);
-export const readRelationCandidatesOutput = (body: unknown): RelationCandidatesOutput => read(relationOutput, body, 'output.');
-export const readCredibilityScoreInput = (body: unknown): CredibilityScoreInput => read(scoreInput, body);
-export const readCredibilityScoreOutput = (body: unknown): CredibilityScoreOutput => read(scoreOutput, body, 'output.');
+export const readRetractionCheckInput = (body: unknown): RetractionCheckInput =>
+  read(retractionInput, body);
+export const readRetractionCheckOutput = (body: unknown): RetractionCheckOutput =>
+  read(retractionOutput, body, 'output.');
+export const readCopyCandidatesInput = (body: unknown): CopyCandidatesInput =>
+  read(copyInput, body);
+export const readCopyCandidatesOutput = (body: unknown): CopyCandidatesOutput =>
+  read(copyOutput, body, 'output.');
+export const readRelationCandidatesInput = (body: unknown): RelationCandidatesInput =>
+  read(relationInput, body);
+export const readRelationCandidatesOutput = (body: unknown): RelationCandidatesOutput =>
+  read(relationOutput, body, 'output.');
+export const readCredibilityScoreInput = (body: unknown): CredibilityScoreInput =>
+  read(scoreInput, body);
+export const readCredibilityScoreOutput = (body: unknown): CredibilityScoreOutput =>
+  read(scoreOutput, body, 'output.');
 export const readJobResult = (body: unknown): JobResult => read(jobResult, body);
 export const readJobError = (body: unknown) => read(jobError, body);
 

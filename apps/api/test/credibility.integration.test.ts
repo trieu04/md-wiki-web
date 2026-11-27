@@ -559,7 +559,14 @@ describe('confirm/reject ballots (Trust labels v2, D-254)', () => {
     net: number;
     canVote: boolean;
     mine: { id: string; vote: string } | null;
-    items: { id: string; name: string; vote: string; source: string; reason: string; mine: boolean }[];
+    items: {
+      id: string;
+      name: string;
+      vote: string;
+      source: string;
+      reason: string;
+      mine: boolean;
+    }[];
   };
   const vote = (who: Session, v: 'confirm' | 'reject', reason: string, hash: string) =>
     as(who).post('/ballots', {
@@ -571,10 +578,19 @@ describe('confirm/reject ballots (Trust labels v2, D-254)', () => {
       reason,
     });
   const ballots = async (who: Session) =>
-    body<Ballots>(await as(who).get(`/sections/${enc(BP)}/claim/ballots`).expect(200));
+    body<Ballots>(
+      await as(who)
+        .get(`/sections/${enc(BP)}/claim/ballots`)
+        .expect(200),
+    );
 
   beforeAll(async () => {
-    await storage.write(wikiPath(BP), Buffer.from(B1.replace('40x', '20x')), { kind: 'create' }, {});
+    await storage.write(
+      wikiPath(BP),
+      Buffer.from(B1.replace('40x', '20x')),
+      { kind: 'create' },
+      {},
+    );
     await app?.get(WikiIndexer).observe(wikiPath(BP));
     await publish(BP, B1);
   }, 30_000);
@@ -599,14 +615,19 @@ describe('confirm/reject ballots (Trust labels v2, D-254)', () => {
     const { hash } = await section(BP, 'claim');
     const r1 = await vote(readers[0] ?? owner, 'reject', 'The datasheet says 20x', hash);
     expect(r1.status, JSON.stringify(r1.body)).toBe(201);
-    expect(body<{ label: { label: string } }>(r1).label).toMatchObject({ label: 'reviewed', reviewerKind: 'person' });
+    expect(body<{ label: { label: string } }>(r1).label).toMatchObject({
+      label: 'reviewed',
+      reviewerKind: 'person',
+    });
     const r2 = await vote(readers[1] ?? owner, 'reject', 'Wrong magnification', hash);
     expect(body<{ label: { label: string; reason: string } }>(r2).label).toMatchObject({
       label: 'recheck',
       reason: 'Rejected by 2 people, confirmed by 1',
     });
     // same vote, same reason again is a duplicate
-    expect((await vote(readers[1] ?? owner, 'reject', 'Wrong magnification', hash)).status).toBe(409);
+    expect((await vote(readers[1] ?? owner, 'reject', 'Wrong magnification', hash)).status).toBe(
+      409,
+    );
     // reader1 changes their mind: their reject is replaced
     const r3 = await vote(readers[0] ?? owner, 'confirm', 'Checked the new datasheet: 40x', hash);
     expect(body<{ label: { label: string; confirmedBy: number } }>(r3).label).toMatchObject({
@@ -624,12 +645,18 @@ describe('confirm/reject ballots (Trust labels v2, D-254)', () => {
     );
     // withdrawing a ballot removes the vote
     const theirs = (await ballots(readers[1] ?? owner)).mine;
-    await as(readers[1] ?? owner).post(`/attestations/${theirs?.id ?? ''}/withdraw`, {}).expect(200);
+    await as(readers[1] ?? owner)
+      .post(`/attestations/${theirs?.id ?? ''}/withdraw`, {})
+      .expect(200);
     expect((await section(BP, 'claim')).label).toMatchObject({ label: 'checked', confirmedBy: 2 });
   });
 
   it('page people list the votes as confirmed / rejected', async () => {
-    const list = body<PagePeopleDto>(await as(owner).get(`/wiki/pages/${enc(BP)}/people`).expect(200));
+    const list = body<PagePeopleDto>(
+      await as(owner)
+        .get(`/wiki/pages/${enc(BP)}/people`)
+        .expect(200),
+    );
     const roles = Object.fromEntries(list.items.map((p) => [p.name, p.roles]));
     expect(roles.reader1).toContain('confirmed');
   });

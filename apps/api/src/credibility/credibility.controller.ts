@@ -1,5 +1,12 @@
 import { Controller, Get, HttpCode, Inject, Param, Post, Put, Req } from '@nestjs/common';
-import { ApiAcceptedResponse, ApiBody, ApiCreatedResponse, ApiOkResponse, ApiParam, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiAcceptedResponse,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiParam,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { QUEUE_TYPES } from '@md-wiki/domain';
 import { principal, Requires } from '../auth/auth-http.js';
 import type { AuthRequest } from '../auth/auth.service.js';
@@ -65,7 +72,10 @@ import { CredibilityGates } from './gates.service.js';
 import { CredibilityMaintenance } from './maintenance.service.js';
 import { QueueService } from './queue.service.js';
 
-const auth = [ApiProblemResponse('UNAUTHENTICATED'), ApiProblemResponse('FORBIDDEN', 'ACCOUNT_DISABLED', 'CSRF_INVALID')];
+const auth = [
+  ApiProblemResponse('UNAUTHENTICATED'),
+  ApiProblemResponse('FORBIDDEN', 'ACCOUNT_DISABLED', 'CSRF_INVALID'),
+];
 const Authenticated = (): ClassDecorator => (target) => {
   for (const d of auth) d(target);
 };
@@ -93,7 +103,10 @@ export class EvidenceController {
   @ApiProblemResponse('NOT_FOUND')
   @ApiProblemResponse('SECTION_CHANGED')
   @ApiProblemResponse('INVALID_PATH', 'VALIDATION_FAILED')
-  confirm(@Req() req: AuthRequest, @InputBody(OwnerConfirmationInput) input: OwnerConfirmationInput) {
+  confirm(
+    @Req() req: AuthRequest,
+    @InputBody(OwnerConfirmationInput) input: OwnerConfirmationInput,
+  ) {
     return this.evidence.confirm(principal(req), input);
   }
 
@@ -140,7 +153,11 @@ export class SectionsController {
   @ApiOkResponse({ type: BallotsDto })
   @ApiProblemResponse('NOT_FOUND')
   @ApiProblemResponse('INVALID_PATH', 'VALIDATION_FAILED')
-  ballotList(@Req() req: AuthRequest, @Param('path') path: string, @Param('anchor') anchor: string) {
+  ballotList(
+    @Req() req: AuthRequest,
+    @Param('path') path: string,
+    @Param('anchor') anchor: string,
+  ) {
     return this.ballots.list(principal(req), path, anchor);
   }
 
@@ -321,7 +338,10 @@ export class CredibilityQueueController {
   @ApiProblemResponse('NOT_FOUND')
   @ApiProblemResponse('PRECONDITION_FAILED', 'SELF_REVIEW')
   @ApiProblemResponse('VALIDATION_FAILED')
-  decide(@Req() req: AuthRequest, @InputBody(CredibilityDecisionInput) input: CredibilityDecisionInput) {
+  decide(
+    @Req() req: AuthRequest,
+    @InputBody(CredibilityDecisionInput) input: CredibilityDecisionInput,
+  ) {
     return this.queue.decide(principal(req), input);
   }
 
@@ -360,7 +380,10 @@ export class CredibilityQueueController {
 
   @Post('jobs/:kind')
   @HttpCode(202)
-  @ApiParam({ name: 'kind', enum: ['retraction_check', 'copy_candidates', 'relation_candidates', 'credibility_score'] })
+  @ApiParam({
+    name: 'kind',
+    enum: ['retraction_check', 'copy_candidates', 'relation_candidates', 'credibility_score'],
+  })
   @ApiAcceptedResponse({ type: CredibilityJobDto })
   @ApiProblemResponse('NOT_FOUND')
   @ApiProblemResponse('VALIDATION_FAILED')

@@ -26,7 +26,11 @@ export default [
     path: '/me/suggestions/detector-table/resolve',
     ready: 'text=What do you want to do?',
     async prepare(page) {
-      const label = { merge: /^Combine both/u, mine: /^Replace with mine/u, drop: /^Drop my change/u };
+      const label = {
+        merge: /^Combine both/u,
+        mine: /^Replace with mine/u,
+        drop: /^Drop my change/u,
+      };
       await page.getByRole('radio', { name: label[choice] }).check({ force: true });
     },
   })),

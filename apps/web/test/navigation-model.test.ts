@@ -24,6 +24,11 @@ it('Browse opens the first page of the first topic that has pages, else keeps th
   expect(browseHref({ topics: [] })).toBeUndefined();
   expect(browseHref({ topics: [{ pages: [] }] })).toBeUndefined();
   expect(
-    browseHref({ topics: [{ pages: [] }, { pages: [{ path: 'stroke/abcd2_score.md' }, { path: 'stroke/x.md' }] }] }),
+    browseHref({
+      topics: [
+        { pages: [] },
+        { pages: [{ path: 'stroke/abcd2_score.md' }, { path: 'stroke/x.md' }] },
+      ],
+    }),
   ).toBe('/wiki/stroke/abcd2_score.md');
 });

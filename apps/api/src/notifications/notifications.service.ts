@@ -108,13 +108,20 @@ export class NotificationsService {
       select: { id: true, email: true },
     });
     for (const user of users) {
-      await this.mail.send({ to: user.email, subject: `${this.config.WIKI_NAME}: ${subject}`, text });
+      await this.mail.send({
+        to: user.email,
+        subject: `${this.config.WIKI_NAME}: ${subject}`,
+        text,
+      });
       const latest = await this.db.notification.findFirst({
         where: { userId: user.id, emailedAt: null },
         orderBy: { createdAt: 'desc' },
       });
       if (latest)
-        await this.db.notification.update({ where: { id: latest.id }, data: { emailedAt: new Date() } });
+        await this.db.notification.update({
+          where: { id: latest.id },
+          data: { emailedAt: new Date() },
+        });
     }
   }
 
@@ -166,10 +173,7 @@ export class NotificationsService {
       userId,
       ...(input.unread === 'true' && { readAt: null }),
       ...(cursor && {
-        OR: [
-          { createdAt: { lt: cursor.at } },
-          { createdAt: cursor.at, id: { lt: cursor.id } },
-        ],
+        OR: [{ createdAt: { lt: cursor.at } }, { createdAt: cursor.at, id: { lt: cursor.id } }],
       }),
     };
     const [rows, unread] = await Promise.all([
@@ -264,9 +268,10 @@ export class NotificationsService {
           event: r.event as NotificationEvent,
           path: r.path,
           pageTitle: r.path ? (titles.get(r.path) ?? null) : null,
-          text: typeof (r.data as Record<string, unknown>).text === 'string'
-            ? String((r.data as Record<string, unknown>).text)
-            : r.event,
+          text:
+            typeof (r.data as Record<string, unknown>).text === 'string'
+              ? String((r.data as Record<string, unknown>).text)
+              : r.event,
           createdAt: r.createdAt.toISOString(),
         })),
         weekly ? 'weekly' : 'daily',

@@ -24,7 +24,10 @@ const item = (over: Partial<BallotsDto['items'][number]>): BallotsDto['items'][n
 
 describe('ballotsModel (D-254)', () => {
   it('says nobody voted yet when empty', () => {
-    expect(ballotsModel(base)).toMatchObject({ summary: 'Nobody has confirmed or rejected this section yet.', mine: null });
+    expect(ballotsModel(base)).toMatchObject({
+      summary: 'Nobody has confirmed or rejected this section yet.',
+      mine: null,
+    });
   });
   it('summarises confirms and rejects and the net', () => {
     const m = ballotsModel({ ...base, confirms: 2, rejects: 1, net: 1 });
@@ -51,6 +54,9 @@ describe('ballotInput', () => {
   it('requires a reason and trims it', () => {
     expect(ballotInput(s, 'confirm', '   ').ok).toBe(false);
     expect(ballotInput(s, 'reject', 'x'.repeat(2001)).ok).toBe(false);
-    expect(ballotInput(s, 'confirm', '  ok  ')).toEqual({ ok: true, input: { ...s, vote: 'confirm', reason: 'ok' } });
+    expect(ballotInput(s, 'confirm', '  ok  ')).toEqual({
+      ok: true,
+      input: { ...s, vote: 'confirm', reason: 'ok' },
+    });
   });
 });

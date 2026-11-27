@@ -46,7 +46,9 @@ describe('cited sources and links (D-176)', () => {
       'doi:10.1101/2020.01.01.123',
     );
     expect(normalizeSourceRef('DOI:10.1/X')).toBe('doi:10.1/x');
-    expect(normalizeSourceRef('https://zeiss.com/lsm980#specs')).toBe('url:https://zeiss.com/lsm980');
+    expect(normalizeSourceRef('https://zeiss.com/lsm980#specs')).toBe(
+      'url:https://zeiss.com/lsm980',
+    );
     expect(normalizeSourceRef('Pawley, Handbook, Table 2.1')).toBe('Pawley, Handbook, Table 2.1');
   });
   it('finds DOIs and links once, in order, without double-counting doi.org links', () => {
@@ -128,7 +130,9 @@ describe('anchor relinking (D-163)', () => {
     expect(renames[0]?.oldHash).not.toBe(renames[0]?.newHash);
   });
   it('does not link when the body changed too, or the match is ambiguous', () => {
-    const changed = splitSections('# Title\n\nLead.\n\n## New name\n\nOther body.\n\n## Keep\n\nX.\n');
+    const changed = splitSections(
+      '# Title\n\nLead.\n\n## New name\n\nOther body.\n\n## Keep\n\nX.\n',
+    );
     expect(detectRenames(before, changed)).toEqual([]);
     const twoOld = splitSections('## A\n\nSame.\n\n## B\n\nSame.\n');
     const twoNew = splitSections('## C\n\nSame.\n\n## D\n\nSame.\n');
@@ -192,9 +196,9 @@ describe('attestation rules (D-166, D-167)', () => {
     expect(
       attestationState({ kind: 'used', sectionHash: H }, [{ status: 'downweighted' }], ctx),
     ).toBe('downweighted');
-    expect(
-      attestationState({ kind: 'used', sectionHash: H }, [{ status: 'withdrawn' }], ctx),
-    ).toBe('withdrawn');
+    expect(attestationState({ kind: 'used', sectionHash: H }, [{ status: 'withdrawn' }], ctx)).toBe(
+      'withdrawn',
+    );
     expect(attestationState({ kind: 'report', sectionHash: OLD }, [], ctx)).toBe('open');
     expect(
       attestationState(
@@ -287,7 +291,13 @@ describe('propagation, contradiction, queue (D-174, D-178, D-179)', () => {
     expect(contradictionApplies(0, 2)).toBe(true);
   });
   it('orders by reach, then blocking, then age', () => {
-    const item = (id: string, linkedFrom: number, teams: number, blocking: boolean, at: number) => ({
+    const item = (
+      id: string,
+      linkedFrom: number,
+      teams: number,
+      blocking: boolean,
+      at: number,
+    ) => ({
       id,
       reach: { linkedFrom, teams },
       blocking,
@@ -341,12 +351,12 @@ describe('label inputs from records (D-161)', () => {
     expect(label({ errors: [{ id: 'e', sectionHash: H, time: t(3), reason: 'wrong' }] })).toBe(
       'error',
     );
-    expect(label({ sourceChecks: [check({ result: 'not_supported', checkerKind: 'agent' })] })).toBe(
-      'recheck',
-    );
-    expect(label({ flags: [{ id: 'f', sectionHash: H, time: t(3), reason: 'Report confirmed' }] })).toBe(
-      'recheck',
-    );
+    expect(
+      label({ sourceChecks: [check({ result: 'not_supported', checkerKind: 'agent' })] }),
+    ).toBe('recheck');
+    expect(
+      label({ flags: [{ id: 'f', sectionHash: H, time: t(3), reason: 'Report confirmed' }] }),
+    ).toBe('recheck');
     expect(label({ onHoldTopics: [{ id: 'x', time: t(4) }] })).toBe('recheck');
     expect(label({ contradictions: [{ id: 'k', time: t(4), applies: true }] })).toBe('recheck');
     expect(label({ contradictions: [{ id: 'k', time: t(4), applies: false }] })).toBe('reviewed');
@@ -442,11 +452,21 @@ describe('gates (D-177)', () => {
 describe('notifications (D-172)', () => {
   it('maps preferences to rows and back, defaults on and wiki only', () => {
     expect(prefsFromRows([])).toEqual({
-      events: { section_recheck: true, section_edited: true, report_outcome: true, weekly_summary: true },
+      events: {
+        section_recheck: true,
+        section_edited: true,
+        report_outcome: true,
+        weekly_summary: true,
+      },
       channel: 'wiki',
     });
     const prefs = {
-      events: { section_recheck: true, section_edited: false, report_outcome: true, weekly_summary: false },
+      events: {
+        section_recheck: true,
+        section_edited: false,
+        report_outcome: true,
+        weekly_summary: false,
+      },
       channel: 'wiki_and_daily_email',
     } as const;
     expect(prefsFromRows(rowsFromPrefs(prefs))).toEqual(prefs);
@@ -479,7 +499,11 @@ describe('notifications (D-172)', () => {
 });
 
 describe('source_check.record permission (D-165)', () => {
-  const actor = { kind: 'agent', roles: ['reviewer'], auth: { kind: 'token', scopes: ['review'] } } as const;
+  const actor = {
+    kind: 'agent',
+    roles: ['reviewer'],
+    auth: { kind: 'token', scopes: ['review'] },
+  } as const;
   it('needs reviewer + review scope and refuses the section version author', () => {
     expect(can(actor, 'source_check.record', {})).toEqual({ ok: true });
     expect(can(actor, 'source_check.record', { isOwnSectionVersion: true })).toEqual({

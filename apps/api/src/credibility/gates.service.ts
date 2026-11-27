@@ -43,7 +43,9 @@ export class CredibilityGates {
           experiment: GATE_EXPERIMENT[capability],
           enabled: row?.enabled ?? false,
           reference:
-            row?.runRecord && row.runDate ? { runRecord: row.runRecord, runDate: row.runDate } : null,
+            row?.runRecord && row.runDate
+              ? { runRecord: row.runRecord, runDate: row.runDate }
+              : null,
           updatedAt: row ? row.updatedAt.toISOString() : null,
           updatedBy: actor ? { id: actor.id, name: actor.name, kind: actor.kind } : null,
           description: GATE_DESCRIPTION[capability],

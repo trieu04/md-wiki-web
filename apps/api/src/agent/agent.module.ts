@@ -1,9 +1,4 @@
-import {
-  Inject,
-  Module,
-  type OnApplicationBootstrap,
-  type OnModuleDestroy,
-} from '@nestjs/common';
+import { Inject, Module, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { logger } from '../common/request-id.middleware.js';
 import { DiscussionsModule } from '../discussions/discussions.module.js';
 import { QueueModule } from '../jobs/jobs.module.js';

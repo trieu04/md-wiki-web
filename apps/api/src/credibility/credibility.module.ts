@@ -1,9 +1,4 @@
-import {
-  Inject,
-  Module,
-  type OnApplicationBootstrap,
-  type OnModuleDestroy,
-} from '@nestjs/common';
+import { Inject, Module, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { logger } from '../common/request-id.middleware.js';
 import { DiscussionsModule } from '../discussions/discussions.module.js';
 import { QueueModule } from '../jobs/jobs.module.js';
@@ -99,9 +94,9 @@ export class CredibilityModule implements OnApplicationBootstrap, OnModuleDestro
     let day = 0;
     const jobs = () => {
       const weekly = day++ % 7 === 0;
-      void this.jobs.scheduled(DAILY_JOBS, 'daily').then(() =>
-        weekly ? this.jobs.scheduled(['retraction_check'], 'weekly') : undefined,
-      );
+      void this.jobs
+        .scheduled(DAILY_JOBS, 'daily')
+        .then(() => (weekly ? this.jobs.scheduled(['retraction_check'], 'weekly') : undefined));
     };
     const firstJobs = setTimeout(jobs, FIRST_JOBS_MS);
     const dailyJobs = setInterval(jobs, DAY_MS);

@@ -17,12 +17,7 @@ import { EventsService } from '../events/events.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { actorOf, mayRead, userRef } from '../review/views.js';
 import type { Wire } from '../wiki/read.dto.js';
-import {
-  holdsEscalation,
-  inProposalAudience,
-  settingsOf,
-  triggerConfigOf,
-} from './agent-facts.js';
+import { holdsEscalation, inProposalAudience, settingsOf, triggerConfigOf } from './agent-facts.js';
 import type {
   AgentReviewDto,
   EscalationDto,
@@ -248,7 +243,11 @@ export class EscalationsService {
       if (!updated) continue;
       sent++;
       this.events.inbox(e.assigneeIds);
-      await this.notify('reminded', { ...e, reminders: e.reminders + 1, lastRemindedAt: now }, e.proposal);
+      await this.notify(
+        'reminded',
+        { ...e, reminders: e.reminders + 1, lastRemindedAt: now },
+        e.proposal,
+      );
     }
     return sent;
   }

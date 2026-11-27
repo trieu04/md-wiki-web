@@ -31,7 +31,9 @@ export interface Vote {
 }
 
 const byTime = (votes: readonly Vote[]) =>
-  [...votes].sort((a, b) => (timeKey(a.time) < timeKey(b.time) ? -1 : timeKey(a.time) > timeKey(b.time) ? 1 : 0));
+  [...votes].sort((a, b) =>
+    timeKey(a.time) < timeKey(b.time) ? -1 : timeKey(a.time) > timeKey(b.time) ? 1 : 0,
+  );
 
 /** Latest vote per voter on `hash` and the net tally (confirms − rejects). */
 export function tallyVotes(votes: readonly Vote[], hash: string) {
@@ -39,7 +41,11 @@ export function tallyVotes(votes: readonly Vote[], hash: string) {
   for (const v of votes) {
     if (v.sectionHash !== hash) continue;
     const prev = latest.get(v.voterId);
-    if (!prev || timeKey(v.time) > timeKey(prev.time) || (timeKey(v.time) === timeKey(prev.time) && v.id > prev.id))
+    if (
+      !prev ||
+      timeKey(v.time) > timeKey(prev.time) ||
+      (timeKey(v.time) === timeKey(prev.time) && v.id > prev.id)
+    )
       latest.set(v.voterId, v);
   }
   const current = [...latest.values()];
@@ -139,7 +145,12 @@ function pick<T extends AttributedEvidence>(
  * `supported` source check, a valid owner confirmation.
  */
 export function implicitVotes(input: SectionLabelInput): Vote[] {
-  const confirm = (r: { id: string; sectionHash: string; time: string; voterId?: string }): Vote => ({
+  const confirm = (r: {
+    id: string;
+    sectionHash: string;
+    time: string;
+    voterId?: string;
+  }): Vote => ({
     id: r.id,
     voterId: r.voterId ?? r.id,
     vote: 'confirm',
@@ -181,7 +192,13 @@ export function computeSectionLabel(input: SectionLabelInput): LabelDto {
 
   if (tally.net > 0 && meetsThreshold(input.threshold)) {
     const since = byTime(tally.confirms).at(-1)?.time ?? null;
-    return { label: 'checked', since, reviewerKind: 'person', reason: null, confirmedBy: tally.net };
+    return {
+      label: 'checked',
+      since,
+      reviewerKind: 'person',
+      reason: null,
+      confirmedBy: tally.net,
+    };
   }
 
   const review = pick(input.reviewedVersions, hash, 'latest');

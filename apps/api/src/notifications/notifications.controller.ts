@@ -29,7 +29,11 @@ import { NotificationsService } from './notifications.service.js';
 
 const pagination = () => [
   ApiQuery({ name: 'cursor', type: String, required: false }),
-  ApiQuery({ name: 'limit', required: false, schema: { type: 'integer', minimum: 1, maximum: 100 } }),
+  ApiQuery({
+    name: 'limit',
+    required: false,
+    schema: { type: 'integer', minimum: 1, maximum: 100 },
+  }),
 ];
 const Paginated = (): MethodDecorator => (target, key, descriptor) => {
   for (const d of pagination()) d(target, key, descriptor);

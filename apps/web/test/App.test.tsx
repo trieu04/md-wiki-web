@@ -154,12 +154,7 @@ it('sends search controls through the generated binding, keeps recheck, and link
     'Pinhole alignment',
   );
   expect(requests.at(-1)?.get('sort')).toBe('trust');
-  for (const label of [
-    /^Confirmed(?! error)/u,
-    /^Reviewed/u,
-    /^Initial/u,
-    /^Confirmed error/u,
-  ]) {
+  for (const label of [/^Confirmed(?! error)/u, /^Reviewed/u, /^Initial/u, /^Confirmed error/u]) {
     await user.click(screen.getByRole('checkbox', { name: label }));
     await within(results).findByRole('note');
   }

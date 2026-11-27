@@ -9,16 +9,8 @@ import { TrustIcon } from '../../ui/TrustIcon';
 import { askHref, pageTopicRow } from '../discussions/model';
 import { userInitials } from '../navigation/model';
 import type { PageDto } from '../markdown/model';
-import {
-  whyModel,
-  type SectionTarget,
-  type TrustMode,
-} from '../trust/model';
-import {
-  followsQueryOptions,
-  useFollowMutations,
-  whyQueryOptions,
-} from '../trust/queries';
+import { whyModel, type SectionTarget, type TrustMode } from '../trust/model';
+import { followsQueryOptions, useFollowMutations, whyQueryOptions } from '../trust/queries';
 import { ballotInput, ballotsModel, type BallotVote } from '../ballots/model';
 import { ballotsQueryOptions, useBallotMutations } from '../ballots/queries';
 import { isFollowing, pagePeopleModel } from './model';
@@ -130,7 +122,9 @@ export function SectionActions({
           </span>
         )}
         {model?.canVote === false && (
-          <span className="text-12 text-muted">You proposed this version, so others confirm it.</span>
+          <span className="text-12 text-muted">
+            You proposed this version, so others confirm it.
+          </span>
         )}
       </div>
       {draft && (
@@ -152,7 +146,9 @@ export function SectionActions({
         >
           <label className="flex flex-col gap-4px text-13">
             <span className="font-semibold">
-              {draft === 'confirm' ? 'Why do you confirm this section?' : 'Why do you reject this section?'}
+              {draft === 'confirm'
+                ? 'Why do you confirm this section?'
+                : 'Why do you reject this section?'}
             </span>
             <textarea
               className="min-h-64px rounded-7 border border-control px-8px py-6px text-13"

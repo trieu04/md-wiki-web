@@ -1,5 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { inboxCounts, inboxTab, tabOfInboxKind, type InboxKind, type InboxTab } from '@md-wiki/domain';
+import {
+  inboxCounts,
+  inboxTab,
+  tabOfInboxKind,
+  type InboxKind,
+  type InboxTab,
+} from '@md-wiki/domain';
 import type { Identity } from '../auth/auth.service.js';
 import { AppError } from '../common/app-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';

@@ -8,11 +8,7 @@ import {
 } from '@md-wiki/domain';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
-import {
-  SectionEvidenceLoader,
-  type LoadedEvidence,
-  type SectionKey,
-} from './section-evidence.js';
+import { SectionEvidenceLoader, type LoadedEvidence, type SectionKey } from './section-evidence.js';
 
 export type { SectionKey } from './section-evidence.js';
 type Db = Prisma.TransactionClient | PrismaService;
@@ -52,17 +48,24 @@ export class SectionLabels {
 
   async detailed(keys: readonly SectionKey[], db: Db = this.db): Promise<LabelledSection[]> {
     if (!keys.length) return [];
-    const [reviews, evidence] = await Promise.all([this.reviews(keys, db), this.loader.load(keys, db)]);
+    const [reviews, evidence] = await Promise.all([
+      this.reviews(keys, db),
+      this.loader.load(keys, db),
+    ]);
     return keys.map((key, i) => {
       const e = evidence[i];
       if (!e) throw new Error('evidence missing');
       const withReviews = { ...e, reviews: reviews.get(sectionKeyOf(key)) ?? [] };
       const label = computeSectionLabel(labelInputFromEvidence(withReviews));
-      const humanChecks = label.label === 'checked'
-        ? e.sourceChecks.filter(
-            (c) => c.checkerKind === 'person' && c.result === 'supported' && c.sectionHash === key.sectionHash,
-          )
-        : [];
+      const humanChecks =
+        label.label === 'checked'
+          ? e.sourceChecks.filter(
+              (c) =>
+                c.checkerKind === 'person' &&
+                c.result === 'supported' &&
+                c.sectionHash === key.sectionHash,
+            )
+          : [];
       const winner = humanChecks.find((c) => c.time === label.since);
       return {
         label,

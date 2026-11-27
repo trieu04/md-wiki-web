@@ -18,7 +18,12 @@ export const TRIGGERS = ['submit', 'rerun', 'self_check'] as const;
 export const AGENT_TRIGGERS = ['after_check', 'returned', 'resumed'] as const;
 // Phase 9b credibility jobs (system-logic §7.7.12, D-230).
 export const CREDIBILITY_TRIGGERS = ['manual', 'weekly', 'daily', 'internal'] as const;
-export const JOB_TRIGGERS = ['dev', ...TRIGGERS, ...AGENT_TRIGGERS, ...CREDIBILITY_TRIGGERS] as const;
+export const JOB_TRIGGERS = [
+  'dev',
+  ...TRIGGERS,
+  ...AGENT_TRIGGERS,
+  ...CREDIBILITY_TRIGGERS,
+] as const;
 export const JOB_KINDS = [
   'ping',
   'quality_check',

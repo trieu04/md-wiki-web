@@ -42,7 +42,13 @@ const dto = (
   reviewerKind: LabelDto['reviewerKind'] = null,
   reason: string | null = null,
   confirmedBy?: number,
-): LabelDto => ({ label, since, reviewerKind, reason, ...(confirmedBy !== undefined && { confirmedBy }) });
+): LabelDto => ({
+  label,
+  since,
+  reviewerKind,
+  reason,
+  ...(confirmedBy !== undefined && { confirmedBy }),
+});
 
 describe('section precedence', () => {
   it('1: an uncorrected error overrides all other evidence', () => {
@@ -163,7 +169,12 @@ describe('D-34 winning record selection, independent of input order', () => {
 });
 
 describe('ballots (D-254): net = confirms − rejects, latest vote per person', () => {
-  const vote = (voterId: string, v: 'confirm' | 'reject', time = early, id = `${voterId}-${time}`) => ({
+  const vote = (
+    voterId: string,
+    v: 'confirm' | 'reject',
+    time = early,
+    id = `${voterId}-${time}`,
+  ) => ({
     id,
     voterId,
     vote: v,
@@ -217,7 +228,11 @@ describe('ballots (D-254): net = confirms − rejects, latest vote per person', 
   it('the reviewer can revise their approval with a reject', () => {
     const reviewer = { ...person, voterId: 'rev' };
     expect(
-      computeSectionLabel({ ...empty, reviewedVersions: [reviewer], votes: [vote('rev', 'reject', late)] }),
+      computeSectionLabel({
+        ...empty,
+        reviewedVersions: [reviewer],
+        votes: [vote('rev', 'reject', late)],
+      }),
     ).toEqual(dto('recheck', late, null, 'Rejected by 1 person'));
   });
   it('votes on another hash do not count', () => {
@@ -227,7 +242,8 @@ describe('ballots (D-254): net = confirms − rejects, latest vote per person', 
   it('a confirmed error still wins over any number of confirms', () => {
     const votes = [vote('a', 'confirm'), vote('b', 'confirm')];
     expect(
-      computeSectionLabel({ ...reviewed, votes, confirmedErrors: [{ ...issue, reason: 'x' }] }).label,
+      computeSectionLabel({ ...reviewed, votes, confirmedErrors: [{ ...issue, reason: 'x' }] })
+        .label,
     ).toBe('error');
   });
 });
