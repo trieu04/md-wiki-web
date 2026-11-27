@@ -58,11 +58,46 @@ describe('owners.md', () => {
 });
 
 const users: AuthorCandidate[] = [
-  { id: 'o', email: 'owner@example.org', kind: 'human', disabled: false, roles: ['owner'], createdAt: 1 },
-  { id: 'a', email: 'alice@example.org', kind: 'human', disabled: false, roles: ['contributor'], createdAt: 2 },
-  { id: 'b', email: 'bob@example.org', kind: 'human', disabled: true, roles: ['reviewer'], createdAt: 3 },
-  { id: 'g', email: 'bot@example.org', kind: 'agent', disabled: false, roles: ['reviewer'], createdAt: 4 },
-  { id: 'c', email: 'carol@example.org', kind: 'human', disabled: false, roles: ['contributor'], createdAt: 5 },
+  {
+    id: 'o',
+    email: 'owner@example.org',
+    kind: 'human',
+    disabled: false,
+    roles: ['owner'],
+    createdAt: 1,
+  },
+  {
+    id: 'a',
+    email: 'alice@example.org',
+    kind: 'human',
+    disabled: false,
+    roles: ['contributor'],
+    createdAt: 2,
+  },
+  {
+    id: 'b',
+    email: 'bob@example.org',
+    kind: 'human',
+    disabled: true,
+    roles: ['reviewer'],
+    createdAt: 3,
+  },
+  {
+    id: 'g',
+    email: 'bot@example.org',
+    kind: 'agent',
+    disabled: false,
+    roles: ['reviewer'],
+    createdAt: 4,
+  },
+  {
+    id: 'c',
+    email: 'carol@example.org',
+    kind: 'human',
+    disabled: false,
+    roles: ['contributor'],
+    createdAt: 5,
+  },
 ];
 
 describe('page-author resolution', () => {
@@ -117,7 +152,10 @@ describe('reviewer pick (D-201)', () => {
 
 describe('spot-check sampling (D-213)', () => {
   it('is deterministic and close to the rate', () => {
-    const ids = Array.from({ length: 2000 }, (_, i) => `00000000-0000-8000-8000-${String(i).padStart(12, '0')}`);
+    const ids = Array.from(
+      { length: 2000 },
+      (_, i) => `00000000-0000-8000-8000-${String(i).padStart(12, '0')}`,
+    );
     const n = ids.filter((id) => spotCheckSampled(id, 0.1)).length;
     expect(n).toBeGreaterThan(140);
     expect(n).toBeLessThan(260);
@@ -221,7 +259,9 @@ describe('page-author rights on escalated proposals (D-208)', () => {
     expect(can(contributor, 'admin.users', ctx).ok).toBe(false);
   });
   it('never for agents, empty roles, missing scopes or without the fact', () => {
-    expect(can(contributor, 'proposal.decide', { hasOpenAssignment: true, isOwnProposal: false }).ok).toBe(false);
+    expect(
+      can(contributor, 'proposal.decide', { hasOpenAssignment: true, isOwnProposal: false }).ok,
+    ).toBe(false);
     const ctx = { isEscalationAssignee: true, hasOpenAssignment: true, isOwnProposal: false };
     expect(can({ ...contributor, kind: 'agent' }, 'proposal.decide', ctx).ok).toBe(false);
     expect(can({ ...contributor, roles: [] }, 'proposal.decide', ctx).ok).toBe(false);

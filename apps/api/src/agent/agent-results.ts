@@ -8,7 +8,9 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { settingsOf } from './agent-facts.js';
 
 const invalid = (path: string, message: string) =>
-  new AppError('VALIDATION_FAILED', undefined, [{ path: `output.${path}`, code: 'claim', message }]);
+  new AppError('VALIDATION_FAILED', undefined, [
+    { path: `output.${path}`, code: 'claim', message },
+  ]);
 
 /**
  * Stores an `agent_review` result (internal listener, system-logic §7.8.6). The worker acted

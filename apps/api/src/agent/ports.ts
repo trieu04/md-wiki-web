@@ -98,7 +98,12 @@ export interface CredibilityFacts {
 export interface CredibilitySignals {
   facts(
     tx: Prisma.TransactionClient,
-    proposal: { id: string; targetPath: string; baseVersionLabel: string | null; touched: string[] },
+    proposal: {
+      id: string;
+      targetPath: string;
+      baseVersionLabel: string | null;
+      touched: string[];
+    },
   ): Promise<CredibilityFacts>;
 }
 export const CREDIBILITY_SIGNALS = Symbol('CREDIBILITY_SIGNALS');

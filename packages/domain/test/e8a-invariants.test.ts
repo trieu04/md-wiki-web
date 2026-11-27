@@ -76,7 +76,9 @@ describe('E8a: copy laundering', () => {
   });
   it('a copy never rises above A from A alone', () => {
     const weak = node('A');
-    const scores = scoreGraph(graph([weak, node('C', { reviews: [] })], { derivations: [{ from: 'A', to: 'C' }] }));
+    const scores = scoreGraph(
+      graph([weak, node('C', { reviews: [] })], { derivations: [{ from: 'A', to: 'C' }] }),
+    );
     expect(scores.get('C')?.p ?? 1).toBeLessThanOrEqual(scores.get('A')?.p ?? 0);
   });
 });
@@ -125,7 +127,11 @@ describe('E8a: weak contradiction', () => {
       label(
         evidence({
           contradictions: [
-            { id: 'k', time: '2026-11-03T00:00:00.000Z', applies: contradictionApplies(0, groupsA) },
+            {
+              id: 'k',
+              time: '2026-11-03T00:00:00.000Z',
+              applies: contradictionApplies(0, groupsA),
+            },
           ],
         }),
       ),
@@ -159,14 +165,23 @@ describe('E8a: suspicion propagation', () => {
     const after = chain({ retractedRefs: ['doi:10.1/x'] });
     expect(after.get('A')?.p ?? 1).toBeLessThan(before.get('A')?.p ?? 0);
     expect(after.get('B')?.received.r ?? 1).toBeLessThan(before.get('B')?.received.r ?? 0);
-    expect(['A', 'B', 'C', 'D'].map((k) => after.get(k)?.flagged)).toEqual([true, true, true, true]);
+    expect(['A', 'B', 'C', 'D'].map((k) => after.get(k)?.flagged)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
     expect(after.get('Z')?.flagged).toBe(false);
   });
   it('a confirmed error lowers A and what B received; the score moves one step only', () => {
     const before = chain();
     const errored = scoreGraph(
       graph(
-        [node('A', { sourceChecks: [supported('doi:10.1/x')], errors: [{ sectionHash: H }] }), node('B'), node('C')],
+        [
+          node('A', { sourceChecks: [supported('doi:10.1/x')], errors: [{ sectionHash: H }] }),
+          node('B'),
+          node('C'),
+        ],
         {
           derivations: [
             { from: 'A', to: 'B' },
@@ -223,7 +238,12 @@ describe('E8a: no vote-only path to Checked against source', () => {
                 }),
                 ...Array.from({ length: links }, (_, i) => node(`L${String(i)}`)),
               ],
-              { links: Array.from({ length: links }, (_, i) => ({ from: `L${String(i)}`, to: 'A' })) },
+              {
+                links: Array.from({ length: links }, (_, i) => ({
+                  from: `L${String(i)}`,
+                  to: 'A',
+                })),
+              },
             ),
           );
           // weights stay 0 while the gate is off: votes do not move the score either
@@ -266,7 +286,9 @@ describe('E8a: hash change resets evidence', () => {
   it('the placeholder model reproduces the research example (no evidence = base rate)', () => {
     const bare = scoreGraph(graph([node('A', { reviews: [] })])).get('A');
     expect(bare).toMatchObject({ r: 0, s: 0, u: 1, p: 0.8 });
-    const checked = scoreGraph(graph([node('A', { reviews: [], sourceChecks: [supported('x')] })])).get('A');
+    const checked = scoreGraph(
+      graph([node('A', { reviews: [], sourceChecks: [supported('x')] })]),
+    ).get('A');
     expect(checked?.p).toBeCloseTo(0.9);
   });
 });

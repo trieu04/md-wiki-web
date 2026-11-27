@@ -1,6 +1,12 @@
 import { applyDecorators } from '@nestjs/common';
 import { LABEL_ORDER, type Label } from '@md-wiki/domain';
-import { ApiParam, ApiProperty, ApiPropertyOptional, ApiQuery, type ApiPropertyOptions } from '@nestjs/swagger';
+import {
+  ApiParam,
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiQuery,
+  type ApiPropertyOptions,
+} from '@nestjs/swagger';
 import { Transform, type TransformFnParams } from 'class-transformer';
 import {
   Allow,

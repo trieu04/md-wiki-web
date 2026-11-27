@@ -231,154 +231,156 @@ export class ReviewService {
     }
 
     const refused: { triggers: { id: string; detail: string }[] } = { triggers: [] };
-    const committed = await this.storage.withRootLock(async () => {
-      const proposal = await this.db.proposal.findUniqueOrThrow({
-        where: { id: found.id },
-        include: { refs: { include: { snapshot: true } } },
-      });
-      // Step 10 facts are observed live before the transaction (lock order: root lock → DB).
-      let targetFresh = true;
-      const changed: FieldProblem[] = [];
-      let blocked = false;
-      if (input.approve && proposal.state === 'pending') {
-        const target = await this.indexer.observe(wikiPath(proposal.targetPath));
-        targetFresh = (target?.sha256 ?? null) === proposal.baseSha256;
-        const counters = { source: 0, scope: 0 };
-        for (const ref of proposal.refs) {
-          if (ref.role === 'target') continue;
-          const field = `${ref.role === 'source' ? 'sources' : 'scope'}[${String(counters[ref.role]++)}]`;
-          const now = await this.indexer.observe(wikiPath(ref.snapshot.path));
-          if (now?.sha256 !== ref.snapshot.sha256)
-            changed.push({ path: field, code: 'SOURCE_CHANGED', message: ref.snapshot.path });
-        }
-        blocked =
-          (await this.db.publication.count({
-            where: { targetPath: proposal.targetPath, phase: { in: OPEN } },
-          })) > 0;
-      }
-      try {
-        return await this.db.$transaction(async (tx) => {
-          await tx.$queryRaw`SELECT id FROM "Proposal" WHERE id = ${proposal.id}::uuid FOR UPDATE`;
-          const p = await tx.proposal.findUniqueOrThrow({ where: { id: proposal.id } });
-          const gated = (await this.triggers.gate?.(tx, user)) ?? null;
-          if (gated) throw new AppError('PRECONDITION_FAILED', gated);
-          let assigned =
-            (await tx.assignment.count({
-              where: { proposalId: p.id, assigneeId: user.id, closedAt: null },
+    const committed = await this.storage
+      .withRootLock(async () => {
+        const proposal = await this.db.proposal.findUniqueOrThrow({
+          where: { id: found.id },
+          include: { refs: { include: { snapshot: true } } },
+        });
+        // Step 10 facts are observed live before the transaction (lock order: root lock → DB).
+        let targetFresh = true;
+        const changed: FieldProblem[] = [];
+        let blocked = false;
+        if (input.approve && proposal.state === 'pending') {
+          const target = await this.indexer.observe(wikiPath(proposal.targetPath));
+          targetFresh = (target?.sha256 ?? null) === proposal.baseSha256;
+          const counters = { source: 0, scope: 0 };
+          for (const ref of proposal.refs) {
+            if (ref.role === 'target') continue;
+            const field = `${ref.role === 'source' ? 'sources' : 'scope'}[${String(counters[ref.role]++)}]`;
+            const now = await this.indexer.observe(wikiPath(ref.snapshot.path));
+            if (now?.sha256 !== ref.snapshot.sha256)
+              changed.push({ path: field, code: 'SOURCE_CHANGED', message: ref.snapshot.path });
+          }
+          blocked =
+            (await this.db.publication.count({
+              where: { targetPath: proposal.targetPath, phase: { in: OPEN } },
             })) > 0;
-          if (
-            !assigned &&
-            p.state === 'pending' &&
-            (await tx.assignment.count({ where: { proposalId: p.id, closedAt: null } })) === 0
-          ) {
-            // Self-heal (§7.4.2): nobody was assignable at submit; the rule may pick the caller now.
-            const pick = await chooseAssignee(tx, p.submitterId);
-            if (pick?.id === user.id) {
-              await tx.assignment.create({
-                data: { proposalId: p.id, assigneeId: user.id, reason: pick.reason },
-              });
-              await audit(tx, user, 'proposal.assigned', 'proposal', p.id, {
-                assigneeId: user.id,
-                reason: pick.reason,
-              });
-              assigned = true;
+        }
+        try {
+          return await this.db.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT id FROM "Proposal" WHERE id = ${proposal.id}::uuid FOR UPDATE`;
+            const p = await tx.proposal.findUniqueOrThrow({ where: { id: proposal.id } });
+            const gated = (await this.triggers.gate?.(tx, user)) ?? null;
+            if (gated) throw new AppError('PRECONDITION_FAILED', gated);
+            let assigned =
+              (await tx.assignment.count({
+                where: { proposalId: p.id, assigneeId: user.id, closedAt: null },
+              })) > 0;
+            if (
+              !assigned &&
+              p.state === 'pending' &&
+              (await tx.assignment.count({ where: { proposalId: p.id, closedAt: null } })) === 0
+            ) {
+              // Self-heal (§7.4.2): nobody was assignable at submit; the rule may pick the caller now.
+              const pick = await chooseAssignee(tx, p.submitterId);
+              if (pick?.id === user.id) {
+                await tx.assignment.create({
+                  data: { proposalId: p.id, assigneeId: user.id, reason: pick.reason },
+                });
+                await audit(tx, user, 'proposal.assigned', 'proposal', p.id, {
+                  assigneeId: user.id,
+                  reason: pick.reason,
+                });
+                assigned = true;
+              }
             }
-          }
-          const discussion = await this.discussions.state(tx, p.id);
-          const preview = previewFor(p, user, input.previewAt);
-          const firing =
-            input.approve && user.kind === 'agent' ? await this.triggers.firing(tx, p, user) : [];
-          const code = decisionGuard({
-            approve: input.approve,
-            state: p.state,
-            hasOpenAssignment: assigned,
-            isOwnProposal: p.submitterId === user.id,
-            disputed: discussion.disputed,
-            bindingMatches:
-              input.bundleHash === p.bundleHash &&
-              validPreviewAt(input.previewAt, Date.now()) &&
-              preview.artifactHash === input.artifactHash,
-            versionsMatch:
-              input.discussionVersion === discussion.discussionVersion &&
-              input.disputeVersion === discussion.disputeVersion,
-            targetFresh,
-            sourcesFresh: changed.length === 0,
-            targetBlocked: blocked,
-            isAgent: user.kind === 'agent',
-            firingTriggers: firing.map((t) => t.id),
-          });
-          if (code === 'SOURCE_CHANGED') throw sourceChanged(changed);
-          if (code === 'STALE_BASE')
-            throw new AppError('STALE_BASE', 'The page changed since the proposal was made');
-          if (code === 'ESCALATION_REQUIRED') {
-            refused.triggers = firing;
-            throw new AppError(
-              code,
-              `Escalation required: ${firing.map((t) => t.id).join(', ')}`,
-              firing.map((t) => ({ path: 'triggers', code: t.id, message: t.detail })),
-            );
-          }
-          if (code) throw new AppError(code);
-
-          const now = new Date();
-          await tx.decision.create({
-            data: {
-              id: preview.decisionId,
-              proposalId: p.id,
-              reviewerId: user.id,
-              reviewerKind: preview.reviewerKind,
+            const discussion = await this.discussions.state(tx, p.id);
+            const preview = previewFor(p, user, input.previewAt);
+            const firing =
+              input.approve && user.kind === 'agent' ? await this.triggers.firing(tx, p, user) : [];
+            const code = decisionGuard({
               approve: input.approve,
-              reason: input.reason,
+              state: p.state,
+              hasOpenAssignment: assigned,
+              isOwnProposal: p.submitterId === user.id,
+              disputed: discussion.disputed,
+              bindingMatches:
+                input.bundleHash === p.bundleHash &&
+                validPreviewAt(input.previewAt, Date.now()) &&
+                preview.artifactHash === input.artifactHash,
+              versionsMatch:
+                input.discussionVersion === discussion.discussionVersion &&
+                input.disputeVersion === discussion.disputeVersion,
+              targetFresh,
+              sourcesFresh: changed.length === 0,
+              targetBlocked: blocked,
+              isAgent: user.kind === 'agent',
+              firingTriggers: firing.map((t) => t.id),
+            });
+            if (code === 'SOURCE_CHANGED') throw sourceChanged(changed);
+            if (code === 'STALE_BASE')
+              throw new AppError('STALE_BASE', 'The page changed since the proposal was made');
+            if (code === 'ESCALATION_REQUIRED') {
+              refused.triggers = firing;
+              throw new AppError(
+                code,
+                `Escalation required: ${firing.map((t) => t.id).join(', ')}`,
+                firing.map((t) => ({ path: 'triggers', code: t.id, message: t.detail })),
+              );
+            }
+            if (code) throw new AppError(code);
+
+            const now = new Date();
+            await tx.decision.create({
+              data: {
+                id: preview.decisionId,
+                proposalId: p.id,
+                reviewerId: user.id,
+                reviewerKind: preview.reviewerKind,
+                approve: input.approve,
+                reason: input.reason,
+                bundleHash: p.bundleHash,
+                artifactHash: preview.artifactHash,
+                previewAt: new Date(input.previewAt),
+                discussionVersion: discussion.discussionVersion,
+                disputeVersion: discussion.disputeVersion,
+                createdAt: now,
+              },
+            });
+            await tx.proposal.update({
+              where: { id: p.id },
+              data: input.approve
+                ? {
+                    state: 'approved',
+                    artifact: new Uint8Array(preview.bytes),
+                    artifactHash: preview.artifactHash,
+                    updatedAt: now,
+                  }
+                : { state: 'rejected', updatedAt: now },
+            });
+            await closeAssignments(tx, p.id, now);
+            await audit(tx, user, 'proposal.decided', 'proposal', p.id, {
+              decisionId: preview.decisionId,
+              approve: input.approve,
               bundleHash: p.bundleHash,
               artifactHash: preview.artifactHash,
-              previewAt: new Date(input.previewAt),
+              previewAt: input.previewAt,
               discussionVersion: discussion.discussionVersion,
               disputeVersion: discussion.disputeVersion,
-              createdAt: now,
-            },
+            });
+            // §8.1: the auto-publish intent commits with the approval (outbox row).
+            const outbox =
+              input.approve && this.publisher.autoPublish
+                ? await this.publisher.enqueue(tx, p.id, preview.decisionId, 'approval')
+                : null;
+            return { proposal: p, outbox, state: input.approve ? 'approved' : 'rejected' };
           });
-          await tx.proposal.update({
-            where: { id: p.id },
-            data: input.approve
-              ? {
-                  state: 'approved',
-                  artifact: new Uint8Array(preview.bytes),
-                  artifactHash: preview.artifactHash,
-                  updatedAt: now,
-                }
-              : { state: 'rejected', updatedAt: now },
-          });
-          await closeAssignments(tx, p.id, now);
-          await audit(tx, user, 'proposal.decided', 'proposal', p.id, {
-            decisionId: preview.decisionId,
-            approve: input.approve,
-            bundleHash: p.bundleHash,
-            artifactHash: preview.artifactHash,
+        } catch (error) {
+          if (isUniqueViolation(error))
+            throw new AppError('PRECONDITION_FAILED', 'The proposal was decided concurrently');
+          throw error;
+        }
+      })
+      .catch(async (error: unknown) => {
+        // The refusal rolled back with the transaction; it is recorded on its own (D-205).
+        if (refused.triggers.length)
+          await audit(this.db, user, 'agent.refused', 'proposal', found.id, {
+            triggers: refused.triggers.map((t) => t.id),
             previewAt: input.previewAt,
-            discussionVersion: discussion.discussionVersion,
-            disputeVersion: discussion.disputeVersion,
           });
-          // §8.1: the auto-publish intent commits with the approval (outbox row).
-          const outbox =
-            input.approve && this.publisher.autoPublish
-              ? await this.publisher.enqueue(tx, p.id, preview.decisionId, 'approval')
-              : null;
-          return { proposal: p, outbox, state: input.approve ? 'approved' : 'rejected' };
-        });
-      } catch (error) {
-        if (isUniqueViolation(error))
-          throw new AppError('PRECONDITION_FAILED', 'The proposal was decided concurrently');
         throw error;
-      }
-    }).catch(async (error: unknown) => {
-      // The refusal rolled back with the transaction; it is recorded on its own (D-205).
-      if (refused.triggers.length)
-        await audit(this.db, user, 'agent.refused', 'proposal', found.id, {
-          triggers: refused.triggers.map((t) => t.id),
-          previewAt: input.previewAt,
-        });
-      throw error;
-    });
+      });
     this.events.proposal(slug, committed.proposal.submitterId, committed.state);
     await this.hooks.at('approved', committed.proposal.id);
     const outcome = committed.outbox

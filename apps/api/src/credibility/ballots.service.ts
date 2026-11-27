@@ -1,5 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { implicitVotes, labelInputFromEvidence, tallyVotes, type BallotVote } from '@md-wiki/domain';
+import {
+  implicitVotes,
+  labelInputFromEvidence,
+  tallyVotes,
+  type BallotVote,
+} from '@md-wiki/domain';
 import type { Identity } from '../auth/auth.service.js';
 import { audit } from '../auth/credentials.js';
 import { AppError } from '../common/app-error.js';
@@ -41,7 +46,12 @@ export class BallotsService {
     return { ...found, key: { path, anchor, sectionHash: found.section.sectionHash } };
   }
 
-  async list(identity: Identity, rawPath: string, anchor: string, db: Db = this.db): Promise<Wire<BallotsDto>> {
+  async list(
+    identity: Identity,
+    rawPath: string,
+    anchor: string,
+    db: Db = this.db,
+  ): Promise<Wire<BallotsDto>> {
     const { key } = await this.section(rawPath, anchor, db);
     return this.forKey(identity, key, db);
   }
@@ -60,7 +70,8 @@ export class BallotsService {
         source: 'source_check',
         reason: `Checked against ${c.sourceTitle ?? c.sourceRef}${c.location ? ` (${c.location})` : ''}`,
       });
-    for (const o of e.ownerConfirmations) origin.set(o.id, { source: 'owner_confirmation', reason: o.note });
+    for (const o of e.ownerConfirmations)
+      origin.set(o.id, { source: 'owner_confirmation', reason: o.note });
     const reviewIds = e.reviews.filter((r) => r.kind === 'person').map((r) => r.id);
     if (reviewIds.length) {
       const publications = await db.publication.findMany({
@@ -165,7 +176,10 @@ export class BallotsService {
       });
     });
     this.core.emitPages([path]);
-    const [ballots, label] = await Promise.all([this.forKey(identity, key), this.core.labelOf(key)]);
+    const [ballots, label] = await Promise.all([
+      this.forKey(identity, key),
+      this.core.labelOf(key),
+    ]);
     return { ballots, label };
   }
 }

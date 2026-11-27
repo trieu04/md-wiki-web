@@ -7,7 +7,12 @@ import type { PublishedVersion, PublishListener } from '../review/ports.js';
 import { AttestationsService } from './attestations.service.js';
 
 type Tx = Prisma.TransactionClient;
-const shape = (s: { anchor: string; level: number; text: string; sectionHash: string }): SectionShape => ({
+const shape = (s: {
+  anchor: string;
+  level: number;
+  text: string;
+  sectionHash: string;
+}): SectionShape => ({
   anchor: s.anchor,
   level: s.level,
   text: s.text,

@@ -13,7 +13,12 @@ import {
   PUBLISH_HOOKS,
   PUBLISH_LISTENER,
 } from './ports.js';
-import { AUTHOR_NOTIFIER, CONFIRMED_ERRORS, CREDIBILITY_SIGNALS, LogAuthorNotifier } from '../agent/ports.js';
+import {
+  AUTHOR_NOTIFIER,
+  CONFIRMED_ERRORS,
+  CREDIBILITY_SIGNALS,
+  LogAuthorNotifier,
+} from '../agent/ports.js';
 import { CredibilityModule } from '../credibility/credibility.module.js';
 import { CredibilityPublishListener } from '../credibility/publish-listener.js';
 import {

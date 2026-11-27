@@ -2,7 +2,10 @@ import { labelMeta } from '@md-wiki/domain';
 import type { Label } from '@md-wiki/domain';
 import { TrustIcon } from './TrustIcon';
 
-type TrustBadgeProps = { label: Label; /** Words with details (D-254), else the label words. */ text?: string } & (
+type TrustBadgeProps = {
+  label: Label;
+  /** Words with details (D-254), else the label words. */ text?: string;
+} & (
   | { variant: 'inline' }
   | { variant: 'bordered' }
   | { variant: 'link'; href: string; context: string }

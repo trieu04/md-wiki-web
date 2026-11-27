@@ -107,7 +107,9 @@ export class CredibilityCore {
       keys.map((k) => k.path),
     );
     const titles = await db.pageSection.findMany({
-      where: { OR: keys.map((k) => ({ path: k.path, anchor: k.anchor, sectionHash: k.sectionHash })) },
+      where: {
+        OR: keys.map((k) => ({ path: k.path, anchor: k.anchor, sectionHash: k.sectionHash })),
+      },
       select: { path: true, anchor: true, sectionHash: true, title: true },
     });
     const labels = await this.labels.forSections(keys, db);
@@ -116,8 +118,9 @@ export class CredibilityCore {
       pageTitle: pages.get(k.path)?.title ?? k.path,
       anchor: k.anchor,
       sectionTitle:
-        titles.find((t) => t.path === k.path && t.anchor === k.anchor && t.sectionHash === k.sectionHash)
-          ?.title ?? null,
+        titles.find(
+          (t) => t.path === k.path && t.anchor === k.anchor && t.sectionHash === k.sectionHash,
+        )?.title ?? null,
       sectionHash: k.sectionHash,
       label: labels[i] ?? notReviewed,
     }));
@@ -215,7 +218,13 @@ export class CredibilityCore {
     return unique;
   }
 
-  async notifyRecheck(tx: Tx, keys: readonly SectionKey[], reason: string, cause: string, except: string[] = []) {
+  async notifyRecheck(
+    tx: Tx,
+    keys: readonly SectionKey[],
+    reason: string,
+    cause: string,
+    except: string[] = [],
+  ) {
     const followers = await this.notifications.followers(
       tx,
       keys.map((k) => k.path),
@@ -233,7 +242,12 @@ export class CredibilityCore {
   }
 
   /** Propagate a problem at `roots` to every descendant (one flag per descendant). */
-  async propagate(tx: Tx, roots: readonly { path: string; anchor: string }[], causeId: string, reason: string) {
+  async propagate(
+    tx: Tx,
+    roots: readonly { path: string; anchor: string }[],
+    causeId: string,
+    reason: string,
+  ) {
     const down = await this.downstream(roots, tx);
     const rootSet = new Set(roots.map(pointOf));
     return this.flag(
@@ -253,4 +267,7 @@ export class CredibilityCore {
 }
 
 export const emptySpread = () =>
-  Object.fromEntries(LABEL_ORDER.map((l) => [l, 0])) as Record<(typeof LABEL_ORDER)[number], number>;
+  Object.fromEntries(LABEL_ORDER.map((l) => [l, 0])) as Record<
+    (typeof LABEL_ORDER)[number],
+    number
+  >;

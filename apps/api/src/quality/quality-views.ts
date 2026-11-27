@@ -77,10 +77,7 @@ export function runDto(
   const titles = ctx.withFindings ? ruleTitles(row.input) : new Map<string, string>();
   return {
     id: row.id,
-    trigger:
-      row.trigger === 'dev'
-        ? 'rerun'
-        : (row.trigger as (typeof TRIGGERS)[number]),
+    trigger: row.trigger === 'dev' ? 'rerun' : (row.trigger as (typeof TRIGGERS)[number]),
     status: row.status,
     bundleHash: row.bundleHash ?? '',
     current: row.bundleHash === ctx.hash,

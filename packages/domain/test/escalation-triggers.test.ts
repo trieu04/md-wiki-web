@@ -140,7 +140,12 @@ describe('each mandatory trigger', () => {
       quality: { current: true, blocking: 1, ruleFindings: 1 },
       proposed: BASE.replace('200 nm', '300 nm'),
     });
-    expect(ids(many)).toEqual(['quality_blocking', 'dropped_hedge', 'sourced_meaning', 'wiki_meta']);
+    expect(ids(many)).toEqual([
+      'quality_blocking',
+      'dropped_hedge',
+      'sourced_meaning',
+      'wiki_meta',
+    ]);
   });
 });
 
@@ -189,7 +194,13 @@ describe('heuristics', () => {
 
 describe('owner trigger settings', () => {
   it('rejects bad ids, duplicates, empty values and bad globs', () => {
-    const t = (over: object) => ({ id: 'a', kind: 'path' as const, value: 'x/**', reason: 'r', ...over });
+    const t = (over: object) => ({
+      id: 'a',
+      kind: 'path' as const,
+      value: 'x/**',
+      reason: 'r',
+      ...over,
+    });
     expect(checkTriggerConfig([t({})])).toBeNull();
     expect(checkTriggerConfig([t({ id: 'Bad' })])?.field).toBe('id');
     expect(checkTriggerConfig([t({}), t({})])?.message).toBe('Duplicate trigger id');

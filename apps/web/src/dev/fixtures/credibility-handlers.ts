@@ -50,8 +50,21 @@ export function credibilityHandlers(base: string) {
       const rejects = visualBallots.rejects + (body.vote === 'reject' ? 1 : 0);
       return HttpResponse.json(
         {
-          ballots: { ...visualBallots, confirms, rejects, net: confirms - rejects, items: [mine, ...visualBallots.items], mine },
-          label: { label: 'checked', since: mine.at, reviewerKind: 'person', reason: null, confirmedBy: confirms - rejects },
+          ballots: {
+            ...visualBallots,
+            confirms,
+            rejects,
+            net: confirms - rejects,
+            items: [mine, ...visualBallots.items],
+            mine,
+          },
+          label: {
+            label: 'checked',
+            since: mine.at,
+            reviewerKind: 'person',
+            reason: null,
+            confirmedBy: confirms - rejects,
+          },
         },
         { status: 201 },
       );

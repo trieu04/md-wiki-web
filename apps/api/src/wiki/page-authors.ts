@@ -9,7 +9,10 @@ type Db = Prisma.TransactionClient | PrismaService;
 export const OWNERS_PATH = 'wiki-meta/owners.md';
 
 /** Reads the current version of a `wiki-meta/` page from the index (no storage IO). */
-export async function metaPage(db: Db, path: string): Promise<{ versionLabel: string; markdown: string } | null> {
+export async function metaPage(
+  db: Db,
+  path: string,
+): Promise<{ versionLabel: string; markdown: string } | null> {
   const page = await db.page.findUnique({ where: { path } });
   if (!page) return null;
   const snapshot = await db.snapshot.findUnique({
@@ -58,7 +61,11 @@ export class PageAuthors {
     return new Map(await Promise.all(unique.map(async (p) => [p, await this.of(p, db)] as const)));
   }
 
-  async isAuthor(path: string, user: { id: string; roles: readonly string[] }, db: Db = this.prisma) {
+  async isAuthor(
+    path: string,
+    user: { id: string; roles: readonly string[] },
+    db: Db = this.prisma,
+  ) {
     if (user.roles.includes('owner')) return true;
     return (await this.of(path, db)).some((a) => a.id === user.id);
   }

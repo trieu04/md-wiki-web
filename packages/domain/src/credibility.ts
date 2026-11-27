@@ -47,7 +47,8 @@ const DAY_MS = 86_400_000;
 // ---- cited sources (D-176) --------------------------------------------------------------------
 
 const DOI = /\b(10\.\d{4,9}\/[^\s"<>)\]]+)/gi;
-const LINK = /\]\(\s*<?(https?:\/\/[^\s)>]+)>?(?:\s+"[^"]*")?\s*\)|<(https?:\/\/[^>\s]+)>|(?:^|[\s(])(https?:\/\/[^\s<>)\]]+)/gi;
+const LINK =
+  /\]\(\s*<?(https?:\/\/[^\s)>]+)>?(?:\s+"[^"]*")?\s*\)|<(https?:\/\/[^>\s]+)>|(?:^|[\s(])(https?:\/\/[^\s<>)\]]+)/gi;
 
 function trimRef(value: string): string {
   return value.replace(/[.,;:]+$/, '');
@@ -124,12 +125,7 @@ export interface SourceTier {
   line: number;
 }
 export type TierWarningCode =
-  | 'NO_TABLE'
-  | 'MISSING_COLUMN'
-  | 'BAD_TIER'
-  | 'BAD_DATE'
-  | 'DUPLICATE_MATCH'
-  | 'STALE_REVIEW';
+  'NO_TABLE' | 'MISSING_COLUMN' | 'BAD_TIER' | 'BAD_DATE' | 'DUPLICATE_MATCH' | 'STALE_REVIEW';
 export interface TierWarning {
   line: number;
   code: TierWarningCode;
@@ -258,7 +254,10 @@ export function bodyHash(section: Pick<SectionShape, 'level' | 'text'>): string 
   if (section.level === 0) return sectionHash(section.text);
   const lines = section.text.split(/\r\n|\r|\n/);
   // A setext heading spans two lines (title + underline).
-  const skip = lines.length > 1 && /^\s*(=+|-+)\s*$/.test(lines[1] ?? '') && !/^#/.test(lines[0] ?? '') ? 2 : 1;
+  const skip =
+    lines.length > 1 && /^\s*(=+|-+)\s*$/.test(lines[1] ?? '') && !/^#/.test(lines[0] ?? '')
+      ? 2
+      : 1;
   return sectionHash(lines.slice(skip).join('\n'));
 }
 export interface AnchorRename {
@@ -326,12 +325,7 @@ export function aliasKeys(
 // ---- attestations (D-166, D-167) --------------------------------------------------------------
 
 export type AttestationEventStatus =
-  | 'withdrawn'
-  | 'confirmed'
-  | 'confirmed_error'
-  | 'dismissed'
-  | 'fixed'
-  | 'downweighted';
+  'withdrawn' | 'confirmed' | 'confirmed_error' | 'dismissed' | 'fixed' | 'downweighted';
 export type AttestationState =
   | 'active'
   | 'withdrawn'
@@ -412,7 +406,10 @@ export function reportRateLimit(
   const oldest = recent[recent.length - limit.count] ?? now.getTime();
   return {
     ok: false,
-    retryAfterSeconds: Math.max(1, Math.ceil((oldest + limit.days * DAY_MS - now.getTime()) / 1000)),
+    retryAfterSeconds: Math.max(
+      1,
+      Math.ceil((oldest + limit.days * DAY_MS - now.getTime()) / 1000),
+    ),
   };
 }
 
@@ -446,7 +443,8 @@ export function teamCounts(
     }
     const sizes = new Map([...byTeam].map(([t, s]) => [t, s.size]));
     for (const a of aggregates)
-      if (a.metric === kind) sizes.set(a.team ?? NO_TEAM, (sizes.get(a.team ?? NO_TEAM) ?? 0) + a.count);
+      if (a.metric === kind)
+        sizes.set(a.team ?? NO_TEAM, (sizes.get(a.team ?? NO_TEAM) ?? 0) + a.count);
     const teams = [...sizes]
       .map(([team, people]) => ({ team, people }))
       .sort((x, y) => y.people - x.people || x.team.localeCompare(y.team, 'en'));
@@ -631,7 +629,8 @@ export function labelInputFromEvidence(e: SectionEvidence): SectionLabelInput {
   const humanFail = now.filter((c) => c.result === 'not_supported' && c.checkerKind === 'person');
   const agentFail = now.filter((c) => c.result === 'not_supported' && c.checkerKind === 'agent');
   const retracted = e.invalidations.filter(
-    (i) => i.kind === 'retraction' && e.citedRefs.includes(i.ref) && !e.clearedRetractions.has(i.id),
+    (i) =>
+      i.kind === 'retraction' && e.citedRefs.includes(i.ref) && !e.clearedRetractions.has(i.id),
   );
   const unverifiable = now.filter((c) => c.result === 'unverifiable');
   const supported = now.filter((c) => c.result === 'supported');
@@ -684,7 +683,8 @@ export function labelInputFromEvidence(e: SectionEvidence): SectionLabelInput {
     reviewedVersions: e.reviews.map(({ reviewerId, ...r }) => ({
       ...r,
       ...(reviewerId && { voterId: reviewerId }),
-      ...(latestUnverifiable && r.sectionHash === hash && { reason: 'source not checkable' as const }),
+      ...(latestUnverifiable &&
+        r.sectionHash === hash && { reason: 'source not checkable' as const }),
     })),
     sourceChecks: checks.map((c) => ({
       id: c.id,
@@ -742,7 +742,12 @@ export const QUEUE_OUTCOMES: Record<QueueType, readonly string[]> = {
 };
 /** Reach first (links, then teams), then blocking, then oldest. */
 export function queueOrder<
-  T extends { reach: { linkedFrom: number; teams: number }; blocking: boolean; at: string; id: string },
+  T extends {
+    reach: { linkedFrom: number; teams: number };
+    blocking: boolean;
+    at: string;
+    id: string;
+  },
 >(items: readonly T[]): T[] {
   return [...items].sort(
     (a, b) =>
@@ -787,7 +792,11 @@ export function validateGateChange(
   const issues: FieldIssue[] = [];
   const record = input.runRecord?.trim() ?? '';
   if (!record)
-    issues.push({ path: 'runRecord', code: 'REQUIRED', message: 'Enter the experiment run record' });
+    issues.push({
+      path: 'runRecord',
+      code: 'REQUIRED',
+      message: 'Enter the experiment run record',
+    });
   else if (record.length > 300 || record.includes('\0') || record.split('/').includes('..'))
     issues.push({ path: 'runRecord', code: 'INVALID', message: 'Not a run record path' });
   if (!input.runDate)
@@ -822,7 +831,9 @@ export interface NotificationPrefs {
   channel: PrefChannel;
 }
 /** Absent rows mean the defaults: every event on, wiki only. */
-export function prefsFromRows(rows: readonly { event: string; channel: StoredChannel }[]): NotificationPrefs {
+export function prefsFromRows(
+  rows: readonly { event: string; channel: StoredChannel }[],
+): NotificationPrefs {
   const by = new Map(rows.map((r) => [r.event, r.channel]));
   const events = Object.fromEntries(PREF_EVENTS.map((e) => [e, by.get(e) !== 'off'])) as Record<
     PrefEvent,
@@ -831,7 +842,9 @@ export function prefsFromRows(rows: readonly { event: string; channel: StoredCha
   const email = rows.some((r) => r.channel === 'email_daily');
   return { events, channel: email ? 'wiki_and_daily_email' : 'wiki' };
 }
-export function rowsFromPrefs(prefs: NotificationPrefs): { event: PrefEvent; channel: StoredChannel }[] {
+export function rowsFromPrefs(
+  prefs: NotificationPrefs,
+): { event: PrefEvent; channel: StoredChannel }[] {
   const on: StoredChannel = prefs.channel === 'wiki_and_daily_email' ? 'email_daily' : 'in_app';
   return PREF_EVENTS.map((event) => ({ event, channel: prefs.events[event] ? on : 'off' }));
 }
@@ -844,7 +857,8 @@ export function deliveryFor(
   // Duty and outcome notices ignore the toggles but respect the channel (§7.7.9).
   if (event === 'report_received' || event === 'mention' || event === 'report_outcome')
     return { inApp: true, email };
-  if (event === 'weekly_summary') return { inApp: false, email: email && prefs.events.weekly_summary };
+  if (event === 'weekly_summary')
+    return { inApp: false, email: email && prefs.events.weekly_summary };
   return prefs.events[event] ? { inApp: true, email } : { inApp: false, email: false };
 }
 
@@ -886,8 +900,7 @@ export function buildDigest(
 /** Reader-facing words for each label when the label is the subject of `Why this label`. */
 export const LABEL_MEANING: Record<Label, string> = {
   checked: 'A person compared this version with its source and it matched.',
-  reviewed:
-    'A reviewer approved this version; nobody has checked it against its source yet.',
+  reviewed: 'A reviewer approved this version; nobody has checked it against its source yet.',
   not_reviewed: 'This version was written before review started, or was never approved.',
   recheck: 'This section is being checked again. Use with care.',
   error: 'This section is known to be wrong. Do not rely on it until it is fixed.',

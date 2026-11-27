@@ -24,7 +24,10 @@ export interface CurrentPage {
 }
 
 /** Current version and its sections (document order) of each existing path. */
-export async function currentPages(db: Db, paths: readonly string[]): Promise<Map<string, CurrentPage>> {
+export async function currentPages(
+  db: Db,
+  paths: readonly string[],
+): Promise<Map<string, CurrentPage>> {
   const unique = [...new Set(paths)];
   const out = new Map<string, CurrentPage>();
   if (!unique.length) return out;
@@ -32,7 +35,15 @@ export async function currentPages(db: Db, paths: readonly string[]): Promise<Ma
   if (!pages.length) return out;
   const sections = await db.pageSection.findMany({
     where: { OR: pages.map((p) => ({ path: p.path, versionLabel: p.currentVersionLabel })) },
-    select: { path: true, anchor: true, title: true, level: true, ord: true, sectionHash: true, text: true },
+    select: {
+      path: true,
+      anchor: true,
+      title: true,
+      level: true,
+      ord: true,
+      sectionHash: true,
+      text: true,
+    },
     orderBy: [{ path: 'asc' }, { ord: 'asc' }],
   });
   for (const p of pages)
@@ -57,7 +68,8 @@ export async function currentSection(
   const page = (await currentPages(db, [ref.path])).get(ref.path);
   if (!page) throw new AppError('NOT_FOUND', 'No such page');
   const section = page.sections.find((s) => s.anchor === ref.anchor);
-  if (!section) throw invalid('anchor', 'UNKNOWN_SECTION', 'No such section in the current version');
+  if (!section)
+    throw invalid('anchor', 'UNKNOWN_SECTION', 'No such section in the current version');
   if (ref.sectionHash !== undefined && section.sectionHash !== ref.sectionHash)
     throw new AppError('SECTION_CHANGED', 'The section changed; reread it');
   return { page, section };
@@ -84,7 +96,12 @@ export async function pageLabels(
     const sections = p.sections.map((s) => ({
       anchor: s.anchor,
       title: s.title,
-      label: computed[i++] ?? { label: 'not_reviewed' as const, since: null, reviewerKind: null, reason: null },
+      label: computed[i++] ?? {
+        label: 'not_reviewed' as const,
+        since: null,
+        reviewerKind: null,
+        reason: null,
+      },
     }));
     out.set(p.path, { ...pageLabel(sections.map((s) => s.label)), sections });
   }

@@ -20,7 +20,10 @@ export function ballotsModel(dto: BallotsDto) {
   return {
     summary:
       dto.confirms || dto.rejects
-        ? [dto.confirms && `Confirmed by ${people(dto.confirms)}`, dto.rejects && `rejected by ${people(dto.rejects)}`]
+        ? [
+            dto.confirms && `Confirmed by ${people(dto.confirms)}`,
+            dto.rejects && `rejected by ${people(dto.rejects)}`,
+          ]
             .filter(Boolean)
             .join(', ')
         : 'Nobody has confirmed or rejected this section yet.',

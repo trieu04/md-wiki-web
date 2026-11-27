@@ -58,7 +58,10 @@ export class EvidenceService {
 
   // ---- writes -------------------------------------------------------------------------------
 
-  async recordSourceCheck(identity: Identity, input: SourceCheckInput): Promise<Wire<SourceCheckResultDto>> {
+  async recordSourceCheck(
+    identity: Identity,
+    input: SourceCheckInput,
+  ): Promise<Wire<SourceCheckResultDto>> {
     this.core.require(identity, 'source_check.record', {});
     const path = wikiPath(input.path).path;
     const key = { path, anchor: input.anchor, sectionHash: input.sectionHash };
@@ -68,7 +71,10 @@ export class EvidenceService {
       isOwnSectionVersion: submitters.has(identity.user.id),
     });
     const proposal = input.proposalSlug
-      ? await this.db.proposal.findUnique({ where: { slug: input.proposalSlug }, select: { id: true } })
+      ? await this.db.proposal.findUnique({
+          where: { slug: input.proposalSlug },
+          select: { id: true },
+        })
       : null;
     const checkerKind = identity.user.kind === 'agent' ? ('agent' as const) : ('person' as const);
     const sourceRef = normalizeSourceRef(input.sourceRef);
@@ -97,7 +103,12 @@ export class EvidenceService {
       });
       // A person's not_supported check is a confirmed error: descendants go under re-check.
       if (input.result === 'not_supported' && checkerKind === 'person')
-        await this.core.propagate(tx, [key], created.id, 'A person found the source does not support it');
+        await this.core.propagate(
+          tx,
+          [key],
+          created.id,
+          'A person found the source does not support it',
+        );
       if (input.result === 'not_supported')
         await this.core.notifyRecheck(tx, [key], 'The source does not support it', 'source_check', [
           identity.user.id,
@@ -105,10 +116,17 @@ export class EvidenceService {
       return created;
     });
     this.core.emitPages([path]);
-    return { id: row.id, label: await this.core.labelOf(key), createdAt: row.createdAt.toISOString() };
+    return {
+      id: row.id,
+      label: await this.core.labelOf(key),
+      createdAt: row.createdAt.toISOString(),
+    };
   }
 
-  async confirm(identity: Identity, input: OwnerConfirmationInput): Promise<Wire<SourceCheckResultDto>> {
+  async confirm(
+    identity: Identity,
+    input: OwnerConfirmationInput,
+  ): Promise<Wire<SourceCheckResultDto>> {
     this.core.require(identity, 'credibility.decide', { isPageAuthor: true });
     const path = wikiPath(input.path).path;
     const key = { path, anchor: input.anchor, sectionHash: input.sectionHash };
@@ -116,13 +134,22 @@ export class EvidenceService {
     await this.core.requireDecide(identity, path);
     const row = await this.db.$transaction(async (tx) => {
       const created = await tx.ownerConfirmation.create({
-        data: { ...key, versionLabel: page.versionLabel, ownerId: identity.user.id, note: input.note },
+        data: {
+          ...key,
+          versionLabel: page.versionLabel,
+          ownerId: identity.user.id,
+          note: input.note,
+        },
       });
       await audit(tx, identity.user, 'owner_confirmation.recorded', 'section', created.id, key);
       return created;
     });
     this.core.emitPages([path]);
-    return { id: row.id, label: await this.core.labelOf(key), createdAt: row.createdAt.toISOString() };
+    return {
+      id: row.id,
+      label: await this.core.labelOf(key),
+      createdAt: row.createdAt.toISOString(),
+    };
   }
 
   /** Manual relink of a pure rename (D-163). */
@@ -135,8 +162,13 @@ export class EvidenceService {
     const now = page.sections.find((s) => s.anchor === input.newAnchor);
     if (!now) throw new AppError('NOT_FOUND', 'No such section in the current version');
     if (page.sections.some((s) => s.anchor === input.oldAnchor))
-      throw new AppError('PRECONDITION_FAILED', 'The old anchor still exists in the current version');
-    const old = await this.db.$queryRaw<{ versionLabel: string; level: number; text: string; sectionHash: string }[]>`
+      throw new AppError(
+        'PRECONDITION_FAILED',
+        'The old anchor still exists in the current version',
+      );
+    const old = await this.db.$queryRaw<
+      { versionLabel: string; level: number; text: string; sectionHash: string }[]
+    >`
       SELECT s."versionLabel", s.level, s.text, s."sectionHash" FROM "PageSection" s
       JOIN "Snapshot" v ON v.path = s.path AND v.label = s."versionLabel"
       WHERE s.path = ${path} AND s.anchor = ${input.oldAnchor}
@@ -146,9 +178,13 @@ export class EvidenceService {
     const newInOld = await this.db.pageSection.count({
       where: { path, versionLabel: before.versionLabel, anchor: input.newAnchor },
     });
-    if (newInOld) throw new AppError('PRECONDITION_FAILED', 'The new anchor already existed in that version');
+    if (newInOld)
+      throw new AppError('PRECONDITION_FAILED', 'The new anchor already existed in that version');
     if (bodyHash(before) !== bodyHash(now))
-      throw new AppError('PRECONDITION_FAILED', 'The section bodies differ; this is not a pure rename');
+      throw new AppError(
+        'PRECONDITION_FAILED',
+        'The section bodies differ; this is not a pure rename',
+      );
     try {
       const link = await this.db.$transaction(async (tx) => {
         const created = await tx.anchorLink.create({
@@ -178,7 +214,12 @@ export class EvidenceService {
 
   // ---- why ----------------------------------------------------------------------------------
 
-  async why(identity: Identity, rawPath: string, anchor: string, versionLabel?: string): Promise<Wire<WhyDto>> {
+  async why(
+    identity: Identity,
+    rawPath: string,
+    anchor: string,
+    versionLabel?: string,
+  ): Promise<Wire<WhyDto>> {
     const path = wikiPath(rawPath).path;
     const page = await this.db.page.findUnique({ where: { path } });
     if (!page) throw new AppError('NOT_FOUND', 'No such page');
@@ -206,7 +247,9 @@ export class EvidenceService {
     ];
     const seen = new Set<string>();
     const unique = evidence
-      .filter((e) => (seen.has(`${e.kind}:${e.id}`) ? false : (seen.add(`${e.kind}:${e.id}`), true)))
+      .filter((e) =>
+        seen.has(`${e.kind}:${e.id}`) ? false : (seen.add(`${e.kind}:${e.id}`), true),
+      )
       .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
     const { submitters, reviewers } = await this.core.authorship(key);
     const me = identity.user.id;
@@ -227,7 +270,9 @@ export class EvidenceService {
       can: {
         recordSourceCheck:
           current &&
-          this.core.allowed(identity, 'source_check.record', { isOwnSectionVersion: submitters.has(me) }).ok,
+          this.core.allowed(identity, 'source_check.record', {
+            isOwnSectionVersion: submitters.has(me),
+          }).ok,
         confirm: current && (await this.core.mayDecide(identity, path)),
         attest: current && human && !submitters.has(me) && !reviewers.has(me),
         report: current && human && !submitters.has(me),
@@ -238,7 +283,13 @@ export class EvidenceService {
   private evidenceOf(e: LoadedEvidence, current: boolean): Wire<EvidenceDto>[] {
     const input = labelInputFromEvidence(e);
     const validChecks = new Set(input.sourceChecks.filter((c) => c.valid).map((c) => c.id));
-    const base = { onOldVersion: !current, sourceRef: null, sourceName: null, result: null, open: null };
+    const base = {
+      onOldVersion: !current,
+      sourceRef: null,
+      sourceName: null,
+      result: null,
+      open: null,
+    };
     const out: Wire<EvidenceDto>[] = [];
     for (const r of e.reviews)
       out.push({
@@ -352,7 +403,13 @@ export class EvidenceService {
 
   // ---- sources ------------------------------------------------------------------------------
 
-  async tiers(db: Db = this.db): Promise<{ versionLabel: string | null; tiers: SourceTier[]; warnings: Wire<SourceTiersDto>['warnings'] }> {
+  async tiers(
+    db: Db = this.db,
+  ): Promise<{
+    versionLabel: string | null;
+    tiers: SourceTier[];
+    warnings: Wire<SourceTiersDto>['warnings'];
+  }> {
     const page = await metaPage(db, SOURCE_TIERS_PATH);
     if (!page) return { versionLabel: null, tiers: [], warnings: [] };
     const parsed = parseSourceTiers(page.markdown, new Date());
@@ -420,13 +477,16 @@ export class EvidenceService {
         dstPath: input.dst.path,
         dstAnchor: input.dst.anchor,
         score: input.score,
-        detail: (input.detail ?? {}),
+        detail: input.detail ?? {},
       },
     });
     return { id: row.id };
   }
 
-  async invalidation(identity: Identity, input: InvalidationInput): Promise<Wire<InvalidationResultDto>> {
+  async invalidation(
+    identity: Identity,
+    input: InvalidationInput,
+  ): Promise<Wire<InvalidationResultDto>> {
     this.core.require(identity, 'admin.credibility');
     return this.recordInvalidation(identity.user, input);
   }
@@ -440,7 +500,13 @@ export class EvidenceService {
     const ref = normalizeSourceRef(input.ref);
     const { id, affected } = await this.db.$transaction(async (tx) => {
       const row = await tx.invalidationEvent.create({
-        data: { kind: input.kind, ref, detail: input.detail, recordedById: actor?.id ?? null, jobId },
+        data: {
+          kind: input.kind,
+          ref,
+          detail: input.detail,
+          recordedById: actor?.id ?? null,
+          jobId,
+        },
       });
       await audit(tx, actor, 'credibility.invalidation', 'source', row.id, {
         kind: input.kind,
@@ -450,7 +516,11 @@ export class EvidenceService {
       const keys = await this.affected(tx, ref);
       if (input.kind === 'retraction' || input.kind === 'root_wrong') {
         if (input.kind === 'root_wrong')
-          await this.core.flag(tx, keys, { cause: 'root_wrong', causeId: row.id, reason: input.detail });
+          await this.core.flag(tx, keys, {
+            cause: 'root_wrong',
+            causeId: row.id,
+            reason: input.detail,
+          });
         else await this.core.notifyRecheck(tx, keys, 'A cited source was retracted', 'retraction');
         await this.core.propagate(tx, keys, row.id, input.detail);
       }
@@ -472,10 +542,7 @@ export class EvidenceService {
       SELECT s.path, s.anchor, s.text FROM "PageSection" s
       JOIN "Page" p ON p.path = s.path AND p."currentVersionLabel" = s."versionLabel"
       WHERE strpos(lower(s.text), lower(${like})) > 0`;
-    const points = [
-      ...checked,
-      ...citing.filter((c) => citedSources(c.text).includes(ref)),
-    ];
+    const points = [...checked, ...citing.filter((c) => citedSources(c.text).includes(ref))];
     const unique = [...new Map(points.map((p) => [`${p.path}\0${p.anchor}`, p])).values()];
     return this.core.currentKeys(unique, db);
   }

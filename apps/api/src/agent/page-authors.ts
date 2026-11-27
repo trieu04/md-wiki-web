@@ -26,7 +26,10 @@ export async function ownersFile(
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(snap.content);
   } catch {
-    return { versionLabel: page.currentVersionLabel, file: { rules: [], warnings: ['invalid UTF-8'] } };
+    return {
+      versionLabel: page.currentVersionLabel,
+      file: { rules: [], warnings: ['invalid UTF-8'] },
+    };
   }
   return { versionLabel: page.currentVersionLabel, file: parseOwners(text) };
 }

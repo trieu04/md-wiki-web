@@ -56,7 +56,9 @@ export class SpotChecksService implements AfterPublish {
     const recipients = authors.ids.filter((id) => id !== pub.decision.reviewerId);
     const settings = await settingsOf(this.db);
     const sampled =
-      agentApproved && spotCheckSampled(pub.decisionId, settings.spotCheckRate) && recipients.length > 0;
+      agentApproved &&
+      spotCheckSampled(pub.decisionId, settings.spotCheckRate) &&
+      recipients.length > 0;
     let spot: SpotCheck | null = null;
     try {
       spot = await this.db.$transaction(async (tx) => {
