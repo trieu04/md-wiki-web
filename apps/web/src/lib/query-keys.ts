@@ -8,6 +8,8 @@ export const queryKeys = {
   search: (request: SearchRequest) => ['search', request] as const,
   page: (path: string) => ['wiki.page', { path }] as const,
   topic: (topic: string) => ['wiki.tree', { topic }] as const,
+  // D-256: under the `wiki.` family so page changes refresh it with the tree.
+  graph: (params: { path?: string; depth?: number }) => ['wiki.graph', params] as const,
   history: (path: string) => ['wiki.history', { path }] as const,
   adminUsers: ['admin.users', {}],
   adminTeams: ['admin.teams', {}],

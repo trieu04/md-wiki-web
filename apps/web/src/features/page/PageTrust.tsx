@@ -7,6 +7,7 @@ import { Button } from '../../ui/Button';
 import { statusTones } from '../../ui/StatusDot';
 import { TrustIcon } from '../../ui/TrustIcon';
 import { askHref, pageTopicRow } from '../discussions/model';
+import { LocalGraphCard } from '../graph/LocalGraphCard';
 import { userInitials } from '../navigation/model';
 import type { PageDto } from '../markdown/model';
 import { whyModel, type SectionTarget, type TrustMode } from '../trust/model';
@@ -460,6 +461,7 @@ export function PageRail({
     >
       {section && <WhyCard key={section.anchor} section={section} onFull={onFull} />}
       {section && <BallotsCard key={`ballots:${section.anchor}`} section={section} />}
+      <LocalGraphCard path={page.path} />
       <MaintainersCard page={page} />
       <PagePeopleCard path={page.path} />
       <PageTopicsCard path={page.path} />

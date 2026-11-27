@@ -11,6 +11,9 @@ import {
   apiWikiPath,
   ContextDto,
   ContextInput,
+  GraphDto,
+  GraphInput,
+  apiGraphQuery,
   HistoryDto,
   PageDto,
   RecentDto,
@@ -21,6 +24,7 @@ import {
   TreeDto,
   TreeInput,
 } from './read.dto.js';
+import { WikiGraphService } from './graph.service.js';
 import { SearchService } from './search.service.js';
 import { WikiReadService } from './wiki-read.service.js';
 
@@ -32,6 +36,7 @@ export class WikiReadController {
   constructor(
     @Inject(WikiReadService) private readonly wiki: WikiReadService,
     @Inject(SearchService) private readonly finder: SearchService,
+    @Inject(WikiGraphService) private readonly links: WikiGraphService,
   ) {}
 
   @Get('wiki/tree')
@@ -40,6 +45,16 @@ export class WikiReadController {
   @ApiProblemResponse('VALIDATION_FAILED')
   tree(@InputQuery(TreeInput) { topic }: TreeInput) {
     return this.wiki.tree(topic);
+  }
+
+  /** Page link graph (D-256); `?path=&depth=1|2` returns that page's neighbourhood. */
+  @Get('wiki/graph')
+  @apiGraphQuery()
+  @ApiOkResponse({ type: GraphDto })
+  @ApiProblemResponse('NOT_FOUND')
+  @ApiProblemResponse('INVALID_PATH', 'VALIDATION_FAILED')
+  graph(@InputQuery(GraphInput) query: GraphInput) {
+    return this.links.graph(query);
   }
 
   @Get('wiki/pages/:path')

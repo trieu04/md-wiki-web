@@ -258,3 +258,41 @@ export class SearchDto extends CursorDto {
   @ApiProperty({ type: SearchFacetsDto }) facets!: SearchFacetsDto;
   @ApiProperty({ type: [SearchHitDto] }) items!: SearchHitDto[];
 }
+
+/** `GET /wiki/graph` (wiki graph, D-256): `path` + `depth` narrow it to a page's neighbourhood. */
+export class GraphInput {
+  @IsOptional() @IsString() path?: string;
+  @IsOptional()
+  @Transform(({ value }: TransformFnParams): unknown =>
+    typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : (value as unknown),
+  )
+  @IsInt()
+  @Min(1)
+  @Max(2)
+  depth?: number;
+}
+export const apiGraphQuery = () =>
+  applyDecorators(
+    ApiQuery({ name: 'path', required: false, type: String }),
+    ApiQuery({
+      name: 'depth',
+      required: false,
+      schema: { type: 'integer', minimum: 1, maximum: 2, default: 1 },
+    }),
+  );
+export class GraphNodeDto {
+  @ApiProperty({ type: String }) path!: string;
+  @ApiProperty({ type: String }) title!: string;
+  @ApiProperty({ type: TopicDto }) topic!: TopicDto;
+  @ApiProperty({ type: 'integer', minimum: 0 }) linksOut!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 }) linksIn!: number;
+  @ApiProperty({ type: 'integer', minimum: 0 }) unresolved!: number;
+}
+export class GraphEdgeDto {
+  @ApiProperty({ type: String }) source!: string;
+  @ApiProperty({ type: String }) target!: string;
+}
+export class GraphDto {
+  @ApiProperty({ type: [GraphNodeDto] }) nodes!: GraphNodeDto[];
+  @ApiProperty({ type: [GraphEdgeDto] }) edges!: GraphEdgeDto[];
+}
