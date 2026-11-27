@@ -18,3 +18,9 @@ __pycache__/
 *.egg-info/
 test-results/
 backups/
+
+# OS and tool caches
+.DS_Store
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
