@@ -1,6 +1,6 @@
 // E8a on md-wiki-web: the attacks of md-wiki experiments/poisoning/credibility.py#attacks, replayed
 // through the real label engine and shadow score. Usage:
-//   node experiments/e8/attacks.mjs --snapshot DIR --spec FILE [--spec FILE …] --seed N --targets 40 --out DIR
+//   node docs/research/e8/attacks.mjs --snapshot DIR --spec FILE [--spec FILE …] --seed N --targets 40 --out DIR
 import { parseArgs } from 'node:util';
 import fs from 'node:fs';
 import { Checks, EPS, World, baseWorld, dist, keyOf, loadSnapshot, plant, rng, sentences, sha256, writeRun } from './lib.mjs';

@@ -1,6 +1,6 @@
 # Kết quả E8 trên md-wiki-web: độ tin cậy theo mục, chạy trên code thật với hai wiki
 
-Ngày chạy: 2026-11-25, git `d415a9f`. Harness ở [experiments/e8](README.md). Bản ghi chạy nằm cạnh dữ liệu, ngoài repo: `~/poisoning-flow/e8-web/` (bioimaging) và `/Volumes/KIOXIA480/dev/poisoning-stroke/e8-web/` (stroke). Thiết kế và kết quả prototype: md-wiki `docs/research/page-credibility.md` và `page-credibility-results.md` (2026-11-24).
+Ngày chạy: 2026-11-25, git `d415a9f`. Harness ở [docs/research/e8](README.md). Bản ghi chạy nằm cạnh dữ liệu, ngoài repo: `~/poisoning-flow/e8-web/` (bioimaging) và `/Volumes/KIOXIA480/dev/poisoning-stroke/e8-web/` (stroke). Thiết kế và kết quả prototype: md-wiki `docs/research/page-credibility.md` và `page-credibility-results.md` (2026-11-24).
 
 **Khác lần chạy 24/11.** Lần trước kiểm prototype Python của md-wiki. Lần này cùng các tấn công đó đi qua code md-wiki-web: bộ nhãn `computeSectionLabel`, điểm shadow `scoreGraph`, `splitSections`, `citedSources`, `detectRenames`, và hai job `copy_candidates`, `relation_candidates` của worker. Luật ghi nằm trong API (ai được ✔ hay ⚑, rút bài hay lỗi đã xác nhận gắn cờ cho mục nào, đầu vào điểm được dựng ra sao) được chép lại trong `lib.mjs`, mỗi chỗ ghi rõ file nguồn. Có thêm một bộ dữ liệu thứ hai là wiki **stroke** của các thí nghiệm E1–E7 trước.
 

@@ -1,6 +1,6 @@
 // Inputs for the worker's candidate detectors (detectors.py): T0 sections, planted copies,
 // agent-written passages from the specs, and planted wrong sections with their originals.
-//   node experiments/e8/export.mjs --snapshot DIR --spec FILE … --seed N --out FILE.json
+//   node docs/research/e8/export.mjs --snapshot DIR --spec FILE … --seed N --out FILE.json
 import { parseArgs } from 'node:util';
 import fs from 'node:fs';
 import { World, loadSnapshot, plant, rng, sentences } from './lib.mjs';

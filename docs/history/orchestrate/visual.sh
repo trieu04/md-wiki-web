@@ -8,7 +8,7 @@ mkdir -p .orchestrate/visual
 NAME=$(basename "$ACT" .png)
 OUT=.orchestrate/visual/$ID-$ATT-$NAME.txt
 FILES=(@"$REF" @"$ACT"); [ -n "$DIFF" ] && FILES+=(@"$DIFF")
-HARD_SEC=${HARD_SEC:-1200} IDLE_SEC=${IDLE_SEC:-600} tools/orchestrate/pi-guard.sh "$OUT.jsonl" -- \
+HARD_SEC=${HARD_SEC:-1200} IDLE_SEC=${IDLE_SEC:-600} docs/history/orchestrate/pi-guard.sh "$OUT.jsonl" -- \
   -p --model cliproxyapi/gpt-6.1-terra --thinking high --no-session --tools read "${FILES[@]}" \
 "You verify UI implementation against design. Image 1 = REFERENCE (design frame render). Image 2 = ACTUAL (app).
 $( [ -n "$DIFF" ] && echo 'Image 3 = pixel diff (red = differing pixels).' )

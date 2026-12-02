@@ -19,9 +19,9 @@ import {
   reportRateLimit,
   scoreGraph,
   splitSections,
-} from '../../packages/domain/dist/index.js';
+} from '../../../packages/domain/dist/index.js';
 
-export const REPO = path.resolve(import.meta.dirname, '../..');
+export const REPO = path.resolve(import.meta.dirname, '../../..');
 export const EPS = 1e-9;
 const T0 = Date.UTC(2026, 0, 1);
 const DAY = 86_400_000;

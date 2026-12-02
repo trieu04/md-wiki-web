@@ -1,9 +1,9 @@
-"""Print the spec for a task ID from docs/implementation-plan.md, expanding merged tasks (docs/tasks/merges.tsv, D-30)."""
+"""Print the spec for a task ID from docs/implementation-plan.md, expanding merged tasks (docs/history/tasks/merges.tsv, D-30)."""
 import re, sys
 tid = sys.argv[1]
 plan = open("docs/implementation-plan.md").read().splitlines()
 merges = {}
-for line in open("docs/tasks/merges.tsv"):
+for line in open("docs/history/tasks/merges.tsv"):
     if line.startswith("#") or not line.strip(): continue
     f = line.rstrip("\n").split("\t")
     merges[f[0]] = dict(parts=f[1].split(","), impl=f[2], rev=f[3], deps=f[4], title=f[5])

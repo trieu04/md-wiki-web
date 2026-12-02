@@ -2,10 +2,10 @@
 // (detectRenames): a section keeps its evidence when the new version has the same anchor and hash,
 // or a pure rename links it. Footnote-definition edits are counted separately: the web hash covers
 // only the section's own text, so changing a cited definition does not reset the citing section.
-//   node experiments/e8/churn.mjs --pairs pairs.jsonl --out DIR
+//   node docs/research/e8/churn.mjs --pairs pairs.jsonl --out DIR
 import { parseArgs } from 'node:util';
 import fs from 'node:fs';
-import { detectRenames, splitSections } from '../../packages/domain/dist/index.js';
+import { detectRenames, splitSections } from '../../../packages/domain/dist/index.js';
 import { footnoteRefs, sha256, writeRun } from './lib.mjs';
 
 const { values: args } = parseArgs({ options: { pairs: { type: 'string' }, out: { type: 'string' } } });

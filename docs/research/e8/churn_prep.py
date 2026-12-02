@@ -1,6 +1,6 @@
 """Before/after Markdown of each real Wikipedia edit, converted with md-wiki's wikitext converter
 (the same conversion the T0 wiki was built with), for churn.mjs. Standard library only:
-    python3 experiments/e8/churn_prep.py --md-wiki ../md-wiki --raw RAW --edits edits.jsonl --out pairs.jsonl
+    python3 docs/research/e8/churn_prep.py --md-wiki ../md-wiki --raw RAW --edits edits.jsonl --out pairs.jsonl
 """
 
 import argparse

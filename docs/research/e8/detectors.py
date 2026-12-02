@@ -2,7 +2,7 @@
 
 Runs the real ``copy_candidates`` (MinHash, threshold 0.6) and ``relation_candidates`` (TF-IDF top 20
 + rule re-ranker) code of services/worker on the export of export.mjs. Usage (from services/worker):
-    uv run python ../../experiments/e8/detectors.py EXPORT.json OUT_DIR [--skip-natural-relations]
+    uv run python ../../docs/research/e8/detectors.py EXPORT.json OUT_DIR [--skip-natural-relations]
 """
 
 from __future__ import annotations

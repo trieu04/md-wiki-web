@@ -13,13 +13,13 @@ The UI is wiki first: employees mostly come to read, so home, search and pages s
 | `services/worker`    | Python 3.12, uv                                   | AI work: quality check, reviewer agent, retraction check, copy/relation candidates, shadow credibility score |
 | Storage              | Local folder adapter                              | Markdown files on disk (`WIKI_ROOT`)                                                                         |
 
-**Status:** phases 0–10 implemented and gated ([docs/progress.md](docs/progress.md)); ready for the pilot. Open follow-ups are listed at the end of the Phase 10 report in progress.md and in [docs/handover-cleanup.md](docs/handover-cleanup.md).
+**Status:** phases 0–10 implemented and gated ([docs/history/progress.md](docs/history/progress.md)); ready for the pilot. Open follow-ups are listed at the end of the Phase 10 report in progress.md and in [docs/history/handover-cleanup.md](docs/history/handover-cleanup.md).
 
 ## Documentation
 
 - [System logic](docs/system-logic.md) — binding contract: rules, DTOs, error codes, data flow
 - [Design system](docs/design-system.md) — binding: tokens, components, frame index, what is not designed
-- [Architecture](docs/architecture.md) · [UI/UX design](docs/ux.md) · [Plan](docs/plan.md) · [Implementation plan](docs/implementation-plan.md)
+- [Architecture](docs/architecture.md) · [UI/UX design](docs/ux.md) · [Plan](docs/history/plan.md) · [Implementation plan](docs/implementation-plan.md)
 - [API overview](docs/api.md) · [Operations](docs/operations.md) (run, production checklist, backup/restore) · [Security review](docs/security.md)
 - [AGENTS.md](AGENTS.md) — rules for coding agents working in this repo
 - Agent skill: [skills/wiki-knowledge-workflow](skills/wiki-knowledge-workflow/SKILL.md)
@@ -117,17 +117,16 @@ tests go to `test-results/e2e/`.
 
 ## Repository layout
 
-| Path                                    | What                                                                                                                                                                |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`                              | NestJS API; `prisma/` schema and migrations, `src/<feature>/`, `test/`                                                                                              |
-| `apps/web`                              | React app; `src/features/<x>/` (`model.ts` holds data shaping, with tests), `src/ui/` components, `src/dev/fixtures/` MSW fixtures for the `visual` build           |
-| `packages/domain`, `packages/contracts` | shared rules; generated contracts (edit the DTOs / job schemas, then `pnpm contracts:gen`)                                                                          |
-| `services/worker`                       | Python worker (`src/mdwiki_worker`, `tests/`)                                                                                                                       |
-| `design/v4`                             | UI frames (source of truth); `design/runtime` renderer support                                                                                                      |
-| `docs/`                                 | binding specs, plans, progress, operations, research notes                                                                                                          |
-| `rules/quality.md`                      | quality-check rules read by the API/worker                                                                                                                          |
-| `wiki-sample/`                          | small wiki used in development and tests                                                                                                                            |
-| `infra/`                                | docker-compose for Postgres + Redis                                                                                                                                 |
-| `tools/`                                | dev launcher, backup/restore, a11y audit, design/visual screenshot tooling, demo seed, agent orchestration scripts (`tools/orchestrate`, used to build the project) |
-| `e2e/`                                  | Playwright specs and runner                                                                                                                                         |
-| `experiments/`                          | E8 credibility experiment harness and results                                                                                                                       |
+| Path                                    | What                                                                                                                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`                              | NestJS API; `prisma/` schema and migrations, `src/<feature>/`, `test/`                                                                                                          |
+| `apps/web`                              | React app; `src/features/<x>/` (`model.ts` holds data shaping, with tests), `src/ui/` components, `src/dev/fixtures/` MSW fixtures for the `visual` build                       |
+| `packages/domain`, `packages/contracts` | shared rules; generated contracts (edit the DTOs / job schemas, then `pnpm contracts:gen`)                                                                                      |
+| `services/worker`                       | Python worker (`src/mdwiki_worker`, `tests/`)                                                                                                                                   |
+| `design/v4`                             | UI frames (source of truth); `design/runtime` renderer support                                                                                                                  |
+| `docs/`                                 | binding specs, operations, research (`research/`, incl. the E8 harness in `research/e8`); build history in `history/` (plan, progress, task specs, agent orchestration scripts) |
+| `rules/quality.md`                      | quality-check rules read by the API/worker                                                                                                                                      |
+| `wiki-sample/`                          | small wiki used in development and tests                                                                                                                                        |
+| `infra/`                                | docker-compose for Postgres + Redis                                                                                                                                             |
+| `tools/`                                | dev launcher, backup/restore, a11y audit, design/visual screenshot tooling, demo seed                                                                                           |
+| `e2e/`                                  | Playwright specs and runner                                                                                                                                                     |

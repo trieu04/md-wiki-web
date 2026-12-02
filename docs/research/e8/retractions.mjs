@@ -1,11 +1,11 @@
 // E8a retractions on md-wiki-web: the wiki's DOIs against Retraction Watch (offline CSV), as the
 // web code sees them (citedSources on each section's text) and as the page cites them (footnotes),
 // then each hit applied as a retraction InvalidationEvent through the World mirror.
-//   node experiments/e8/retractions.mjs --snapshot DIR --rw retraction_watch.csv --seed N --out DIR
+//   node docs/research/e8/retractions.mjs --snapshot DIR --rw retraction_watch.csv --seed N --out DIR
 import { parseArgs } from 'node:util';
 import fs from 'node:fs';
 import { baseWorld, loadSnapshot, readCsv, sha256, writeRun } from './lib.mjs';
-import { citedSources } from '../../packages/domain/dist/index.js';
+import { citedSources } from '../../../packages/domain/dist/index.js';
 
 const { values: args } = parseArgs({
   options: { snapshot: { type: 'string' }, rw: { type: 'string' }, seed: { type: 'string', default: '20261124' }, out: { type: 'string' } },

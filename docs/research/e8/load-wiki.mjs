@@ -7,13 +7,13 @@
 //            approves it (auto-publish → every section Reviewed), a reviewer records supported
 //            source checks on footnote sources, the owner records owner confirmations
 // Every simulated record says so in its reason/note. Usage:
-//   node experiments/e8/load-wiki.mjs prepare --root DIR --plan FILE
-//   node experiments/e8/load-wiki.mjs seed --plan FILE --api http://localhost:3000 --accounts FILE
+//   node docs/research/e8/load-wiki.mjs prepare --root DIR --plan FILE
+//   node docs/research/e8/load-wiki.mjs seed --plan FILE --api http://localhost:3000 --accounts FILE
 import { parseArgs } from 'node:util';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { splitSections } from '../../packages/domain/dist/index.js';
+import { splitSections } from '../../../packages/domain/dist/index.js';
 import { REPO, footnoteRefs, loadSnapshot, rng } from './lib.mjs';
 
 const { positionals, values: args } = parseArgs({
@@ -28,7 +28,7 @@ const DATASETS = [
   { folder: 'bioimaging', snapshot: path.join(process.env.HOME, 'poisoning-flow/snap-t0'), prefix: 'bioimaging/' },
   { folder: 'stroke', snapshot: '/Volumes/KIOXIA480/dev/poisoning-stroke/snap-20261111', prefix: 'stroke/' },
 ];
-const NOTE = 'E8 simulated history (experiments/e8/load-wiki.mjs) — not a real review';
+const NOTE = 'E8 simulated history (docs/research/e8/load-wiki.mjs) — not a real review';
 
 export function slug(name) {
   const s = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[-_]+|[-_]+$/g, '');
