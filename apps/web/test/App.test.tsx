@@ -6,7 +6,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { visualDraft, visualSuggestions } from '../src/dev/fixtures/contribute';
-import { visualRecent, visualSearch, visualTree } from '../src/dev/fixtures/home-search';
+import { visualRecent, treeOf, visualSearch, visualTree } from '../src/dev/fixtures/home-search';
 import { visualTopicList } from '../src/dev/fixtures/discussions';
 import { visualProposal, visualProposalList } from '../src/dev/fixtures/review';
 import {
@@ -30,9 +30,9 @@ const server = setupServer(
   http.get('*/api/v1/wiki/pages/:path/history', () => HttpResponse.json(visualHistory)),
   http.get('*/api/v1/wiki/tree', ({ request }) => {
     const topic = new URL(request.url).searchParams.get('topic');
-    if (topic === visualPageTopic.id) return HttpResponse.json({ topics: [visualPageTopic] });
+    if (topic === visualPageTopic.id) return HttpResponse.json(treeOf([visualPageTopic]));
     return HttpResponse.json(
-      topic ? { topics: visualTree.topics.filter(({ id }) => id === topic) } : visualTree,
+      topic ? treeOf(visualTree.topics.filter(({ id }) => id === topic)) : visualTree,
     );
   }),
   http.get('*/api/v1/wiki/graph', ({ request }) =>
@@ -335,7 +335,7 @@ it('shows page and section labels, follows section anchors and omits deferred re
   const tree = vi.fn(({ request }: { request: Request }) => {
     // The page tree shows the whole wiki (D-255), not only the page's topic.
     expect(new URL(request.url).searchParams.get('topic')).toBeNull();
-    return HttpResponse.json({ topics: [visualPageTopic] });
+    return HttpResponse.json(treeOf([visualPageTopic]));
   });
   server.use(http.get('*/api/v1/wiki/tree', tree));
   const router = open(`/wiki/${visualPage.path}`);
@@ -491,24 +491,23 @@ it('shows the whole wiki as a tree: expand and collapse, keyboard navigation and
     ],
   };
   server.use(
-    http.get('*/api/v1/wiki/tree', () => HttpResponse.json({ topics: [visualPageTopic, other] })),
+    http.get('*/api/v1/wiki/tree', () => HttpResponse.json(treeOf([visualPageTopic, other]))),
   );
   open(`/wiki/${visualPage.path}`);
   const tree = await screen.findByRole('tree', { name: 'Wiki pages' });
   const user = userEvent.setup();
   const current = within(tree).getByRole('treeitem', { current: 'page' });
   expect(current).toHaveAttribute('tabindex', '0');
-  const topic = within(tree).getByRole('treeitem', {
-    name: `${visualPageTopic.name}, ${String(visualPageTopic.pages.length)} pages`,
-  });
-  expect(topic).toHaveAttribute('aria-expanded', 'true');
-  const lab = within(tree).getByRole('treeitem', { name: 'Lab notes, 2 pages' });
+  // Stored folders (D-259): root files sit at the top level, folders keep their stored names.
+  expect(current).toHaveAttribute('aria-level', '1');
+  expect(current).toHaveAttribute('title', visualPage.path);
+  const lab = within(tree).getByRole('treeitem', { name: 'lab-notes, 2 pages' });
   expect(lab).toHaveAttribute('aria-expanded', 'false');
   expect(within(tree).queryByRole('treeitem', { name: /^Rota:/u })).not.toBeInTheDocument();
-  // Click expands; folders come before pages, with counts.
+  // Click expands; folders come before files, with counts.
   await user.click(lab);
   expect(lab).toHaveAttribute('aria-expanded', 'true');
-  expect(within(tree).getByRole('treeitem', { name: 'Setup, 1 page' })).toHaveAttribute(
+  expect(within(tree).getByRole('treeitem', { name: 'setup, 1 page' })).toHaveAttribute(
     'aria-level',
     '2',
   );
@@ -516,17 +515,23 @@ it('shows the whole wiki as a tree: expand and collapse, keyboard navigation and
     'href',
     '/wiki/lab-notes/rota.md',
   );
-  // Keyboard: Left goes to the parent, Left again collapses, Right expands again.
-  current.focus();
+  // Keyboard: Left collapses, Right expands, Right again enters; Left on a child goes up.
+  lab.focus();
   await user.keyboard('{ArrowLeft}');
-  expect(topic).toHaveFocus();
-  await user.keyboard('{ArrowLeft}');
-  expect(topic).toHaveAttribute('aria-expanded', 'false');
-  expect(within(tree).queryByRole('treeitem', { current: 'page' })).not.toBeInTheDocument();
+  expect(lab).toHaveAttribute('aria-expanded', 'false');
   await user.keyboard('{ArrowRight}');
-  expect(topic).toHaveAttribute('aria-expanded', 'true');
+  expect(lab).toHaveAttribute('aria-expanded', 'true');
+  await user.keyboard('{ArrowRight}');
+  expect(within(tree).getByRole('treeitem', { name: 'setup, 1 page' })).toHaveFocus();
+  await user.keyboard('{ArrowLeft}');
+  expect(lab).toHaveFocus();
+  expect(lab).toHaveAttribute('aria-expanded', 'true');
+  // Files are ordered by their stored name; End reaches the last one.
   await user.keyboard('{End}');
-  expect(within(tree).getByRole('treeitem', { name: /^Rota:/u })).toHaveFocus();
+  expect(document.activeElement).toHaveAttribute(
+    'title',
+    [...visualPageTopic.pages.map(({ path }) => path)].sort().at(-1),
+  );
   await user.keyboard('{Home}{ArrowDown}');
   expect(document.activeElement).toHaveAttribute('aria-level', '2');
   // Filter opens every branch with a match and says how many pages match.
@@ -537,9 +542,9 @@ it('shows the whole wiki as a tree: expand and collapse, keyboard navigation and
     within(tree)
       .getAllByRole('treeitem')
       .map((item) => item.getAttribute('aria-label')),
-  ).toEqual(['Lab notes, 1 page', 'Setup, 1 page', expect.stringMatching(/^Zeiss setup:/u)]);
+  ).toEqual(['lab-notes, 1 page', 'setup, 1 page', expect.stringMatching(/^Zeiss setup:/u)]);
   await user.keyboard('{ArrowDown}');
-  expect(within(tree).getByRole('treeitem', { name: 'Lab notes, 1 page' })).toHaveFocus();
+  expect(within(tree).getByRole('treeitem', { name: 'lab-notes, 1 page' })).toHaveFocus();
   filter.focus();
   await user.clear(filter);
   await user.type(filter, 'nothing like this');
@@ -572,7 +577,7 @@ it('keeps page content readable when the topic tree fails and can retry into an 
     'The wiki storage is unavailable.',
   );
   expect(screen.getByRole('article', { name: visualPage.title })).toBeVisible();
-  server.use(http.get('*/api/v1/wiki/tree', () => HttpResponse.json({ topics: [] })));
+  server.use(http.get('*/api/v1/wiki/tree', () => HttpResponse.json(treeOf([]))));
   await userEvent.setup().click(within(nav).getByRole('button', { name: 'Try again' }));
   expect(await within(nav).findByText('No pages yet.')).toBeVisible();
   expect(within(nav).getByRole('link', { name: 'Principle: Under re-check' })).toBeVisible();
@@ -714,6 +719,49 @@ it('opens the Graph from the top bar: topics, search and the most linked pages (
   expect(router.state.location.search).toEqual({ focus: visualPage.path });
   expect(await screen.findByRole('button', { name: 'Zoom in' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Fit' })).toBeVisible();
+});
+
+it('shows the wiki tree beside the Graph: tree and graph share the selection (D-257)', async () => {
+  open(`/graph?focus=${encodeURIComponent(visualPage.path)}`);
+  const user = userEvent.setup();
+  const tree = await screen.findByRole('tree', { name: 'Wiki pages' });
+  // `?focus=` selects the page in the tree (its branch open) and in the Selected card.
+  const pageRow = within(tree).getByRole('treeitem', { selected: true });
+  expect(pageRow).toHaveAccessibleName(new RegExp(`^${visualPage.title}`, 'u'));
+  expect(within(pageRow).queryByRole('link')).toBeNull();
+  const selectedCard = () => screen.queryByRole('region', { name: 'Selected' });
+  expect(
+    within(selectedCard() as HTMLElement).getByRole('link', { name: 'Open page' }),
+  ).toHaveAttribute('href', `/wiki/${visualPage.path}`);
+  const filters = screen.getByRole('complementary', { name: 'Graph filters' });
+  expect(within(filters).getByRole('region', { name: 'Most linked pages' })).toBeVisible();
+
+  // Selecting a folder marks the pages stored below it: the list shows only them.
+  const folder = visualTree.root.folders[0];
+  if (!folder) throw new Error('Missing folder fixture');
+  const topicRow = within(tree).getByRole('treeitem', {
+    name: new RegExp(`^${folder.name}, `, 'u'),
+  });
+  await user.click(topicRow);
+  expect(topicRow).toHaveAttribute('aria-selected', 'true');
+  expect(pageRow).toHaveAttribute('aria-selected', 'false');
+  const branch = within(filters).getByRole('region', { name: `Pages in ${folder.name}` });
+  expect(within(branch).getAllByRole('link')).toHaveLength(Math.min(30, folder.pageCount));
+  expect(selectedCard()).toHaveTextContent(`${String(folder.pageCount)} pages marked`);
+
+  // Keyboard: Enter on a page row selects it.
+  await user.click(topicRow);
+  await user.click(topicRow);
+  const row = within(tree).getByRole('treeitem', {
+    name: new RegExp(`^${visualPage.title}`, 'u'),
+  });
+  row.focus();
+  await user.keyboard('{Enter}');
+  expect(row).toHaveAttribute('aria-selected', 'true');
+
+  await user.click(screen.getByRole('button', { name: 'Clear selection' }));
+  expect(selectedCard()).toBeNull();
+  expect(within(tree).queryByRole('treeitem', { selected: true })).toBeNull();
 });
 
 it('shows the local graph in the Page rail with depth 1 or 2 and the page’s direct links', async () => {

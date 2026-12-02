@@ -114,6 +114,7 @@ it('returns every readable page as a node and page links as deduplicated edges',
     unresolved: 1,
   });
   expect(node(dto, c)?.topic).toEqual({ id: 'lab-notes', name: 'Lab Notes' });
+  expect(dto.unresolved).toEqual([{ source: a, target: 'microscopy/gone.md' }]);
 });
 
 it('narrows to a neighbourhood by depth and validates the query', async () => {
@@ -146,6 +147,7 @@ it('re-reads changed pages: removed links leave no edges, links to missing pages
   expect(node(dto, a)).toMatchObject({ linksIn: 0, linksOut: 2 });
   expect(node(dto, d)).toMatchObject({ linksOut: 0, linksIn: 0, unresolved: 1 });
   expect(dto.nodes.map(({ path }) => path)).not.toContain('archive/old.md');
+  expect(dto.unresolved).toContainEqual({ source: d, target: 'archive/old.md' });
 });
 
 it('requires wiki.read: anonymous callers and tokens without the read scope are refused', async () => {

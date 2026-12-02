@@ -311,4 +311,6 @@ export class GraphEdgeDto {
 export class GraphDto {
   @ApiProperty({ type: [GraphNodeDto] }) nodes!: GraphNodeDto[];
   @ApiProperty({ type: [GraphEdgeDto] }) edges!: GraphEdgeDto[];
+  /** Links to a path that is not a node (D-258): `target` is that wiki path. */
+  @ApiProperty({ type: [GraphEdgeDto] }) unresolved!: GraphEdgeDto[];
 }

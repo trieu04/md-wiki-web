@@ -12,23 +12,35 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../ui/Button';
 import {
+  DEFAULT_GRAPH_SETTINGS,
   TOPIC_COLOURS,
+  approach,
+  arrowHead,
   fitView,
+  graphForces,
   hubDegree,
+  labelOpacity,
   neighbourhood,
   nodeAt,
   nodeDetails,
   pan,
-  showLabel,
   toWorld,
   zoomAt,
   type GraphLinkView,
   type GraphNodeView,
+  type GraphSettings,
   type Point,
   type View,
 } from './model';
 
-type SimNode = GraphNodeView & SimulationNodeDatum & { x: number; y: number };
+/** `newTab`: Cmd/Ctrl-click or middle click. */
+export type OpenOptions = { newTab: boolean };
+/** Fraction of the remaining fade done per frame (~150 ms at 60 fps). */
+const FADE_RATE = 0.25;
+/** Arrow heads only once links are long enough on screen to carry them. */
+const ARROW_MIN_ZOOM = 0.4;
+
+type SimNode = GraphNodeView & SimulationNodeDatum & { x: number; y: number; baseRadius: number };
 type SimLink = SimulationLinkDatum<SimNode> & { source: SimNode; target: SimNode; mutual: boolean };
 type Drag =
   | { type: 'node'; node: SimNode; start: Point; moved: boolean; pointer: number }
@@ -58,6 +70,8 @@ function readPalette(element: Element) {
  * Force-directed page graph on a canvas (performant for ~1000 nodes): drag pages, drag the
  * background to pan, wheel or +/− to zoom, arrows to pan, 0 to fit. Hovering a page highlights it
  * and its neighbours; a click (or Enter on the focused page in the list beside it) opens it.
+ * With `onSelect` (Graph screen, D-257) a click selects the page and a double click opens it;
+ * `frame` names the pages the camera fits (the tree selection) until the reader pans or zooms.
  */
 export function GraphCanvas({
   nodes,
@@ -65,20 +79,36 @@ export function GraphCanvas({
   matches = null,
   focusId = null,
   pinFocus = false,
+  frame: frameIds = null,
+  settings = DEFAULT_GRAPH_SETTINGS,
   label,
   className = '',
   onOpen,
+  onSelect,
 }: {
+  /** Display and force settings (Graph screen panel); defaults elsewhere. */
+  settings?: GraphSettings;
   nodes: readonly GraphNodeView[];
   links: readonly GraphLinkView[];
   matches?: ReadonlySet<string> | null;
   /** The current page: ringed, and pinned at the centre when `pinFocus`. */
   focusId?: string | null;
   pinFocus?: boolean;
+  /** Pages the camera fits instead of the whole graph; `null` = everything. */
+  frame?: ReadonlySet<string> | null;
   label: string;
   className?: string;
-  onOpen: (node: GraphNodeView) => void;
+  /** Not called for ghost nodes (unresolved targets): there is no page to open. */
+  onOpen: (node: GraphNodeView, options: OpenOptions) => void;
+  onSelect?: (node: GraphNodeView) => void;
 }) {
+  const options = useRef(settings);
+  options.current = settings;
+  /** Current (animated) opacity of each node and label, eased toward the target each frame. */
+  const fades = useRef(new Map<string, { node: number; label: number }>());
+  const open = (node: GraphNodeView, newTab: boolean) => {
+    if (!node.ghost) onOpen(node, { newTab });
+  };
   const wrapper = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const simulation = useRef<Simulation<SimNode, SimLink> | null>(null);
@@ -95,6 +125,15 @@ export function GraphCanvas({
   const hoverId = useRef<string | null>(null);
   const emphasis = useRef({ matches, focusId });
   emphasis.current = { matches, focusId };
+  const framing = useRef(frameIds);
+  framing.current = frameIds;
+  const pinnedId = pinFocus ? focusId : null;
+  /** The nodes the camera fits: the framed ones when any is drawn, else all. */
+  const framed = useCallback(() => {
+    const ids = framing.current;
+    const picked = ids ? simNodes.current.filter(({ id }) => ids.has(id)) : [];
+    return picked.length ? picked : simNodes.current;
+  }, []);
   const hubs = useMemo(() => hubDegree(nodes), [nodes]);
   const adjacency = useMemo(() => {
     const map = new Map<string, Set<string>>();
@@ -118,15 +157,66 @@ export function GraphCanvas({
     context.clearRect(0, 0, width * dpr, height * dpr);
     context.setTransform(dpr * k, 0, 0, dpr * k, dpr * x, dpr * y);
     const { matches: found, focusId: focus } = emphasis.current;
+    const { linkWidth, arrows, labelZoom } = options.current;
     const highlight = neighbourhood({ adjacency }, hoverId.current);
     const dimmed = (id: string) =>
       highlight ? !highlight.has(id) : found ? !found.has(id) && id !== focus : false;
+    const emphasisedIds = (node: SimNode) =>
+      node.id === focus || !!highlight?.has(node.id) || (!!found?.has(node.id) && found.size <= 40);
 
-    // Links: one batched path for the quiet ones, then the highlighted ones on top.
-    context.lineWidth = 1 / k;
-    context.strokeStyle = colours['--color-control'];
-    context.globalAlpha = highlight || found ? 0.25 : 0.9;
-    context.beginPath();
+    // Ease every node and label toward its target opacity; keep drawing until all settle.
+    let animating = false;
+    const fade = new Map<string, { node: number; label: number }>();
+    for (const node of simNodes.current) {
+      const dim = dimmed(node.id);
+      const emphasised = emphasisedIds(node);
+      const nodeTarget = dim ? 0.18 : 1;
+      const zoomed = labelOpacity(node, k, emphasised, hubs, labelZoom);
+      const labelTarget = emphasised ? (dim ? 0.35 : 1) : dim ? 0 : zoomed;
+      const previous = fades.current.get(node.id) ?? { node: nodeTarget, label: labelTarget };
+      const next = {
+        node: approach(previous.node, nodeTarget, FADE_RATE),
+        // Zooming changes label targets every wheel step: follow zoom at once, ease the rest.
+        label: highlight || found ? approach(previous.label, labelTarget, FADE_RATE) : labelTarget,
+      };
+      if (next.node !== nodeTarget || next.label !== labelTarget) animating = true;
+      fade.set(node.id, next);
+    }
+    fades.current = fade;
+    const alphaOf = (id: string) => fade.get(id)?.node ?? 1;
+
+    // Links: batched per opacity step, then the hovered page's links on top in accent.
+    const stroke = linkWidth / k;
+    const showArrows = arrows && k >= ARROW_MIN_ZOOM;
+    const arrowSize = (4 + 2 * linkWidth) / Math.max(k, 1);
+    const head = (from: SimNode, to: SimNode) => {
+      const tip = arrowHead(from, to, arrowSize);
+      if (!tip) return;
+      context.moveTo(tip.tip.x, tip.tip.y);
+      context.lineTo(tip.left.x, tip.left.y);
+      context.lineTo(tip.right.x, tip.right.y);
+      context.closePath();
+    };
+    const strokeLinks = (group: readonly SimLink[], colour: string, lineWidth: number) => {
+      context.strokeStyle = colour;
+      context.fillStyle = colour;
+      context.lineWidth = lineWidth;
+      context.setLineDash([]);
+      context.beginPath();
+      for (const link of group) {
+        context.moveTo(link.source.x, link.source.y);
+        context.lineTo(link.target.x, link.target.y);
+      }
+      context.stroke();
+      if (!showArrows) return;
+      context.beginPath();
+      for (const link of group) {
+        head(link.source, link.target);
+        if (link.mutual) head(link.target, link.source);
+      }
+      context.fill();
+    };
+    const quiet = new Map<number, SimLink[]>();
     const strong: SimLink[] = [];
     for (const link of simLinks.current) {
       const incident =
@@ -136,28 +226,39 @@ export function GraphCanvas({
         strong.push(link);
         continue;
       }
-      context.moveTo(link.source.x, link.source.y);
-      context.lineTo(link.target.x, link.target.y);
+      const base = highlight || found ? 0.25 : 0.9;
+      const step =
+        Math.round(base * Math.min(alphaOf(link.source.id), alphaOf(link.target.id)) * 20) / 20;
+      const group = quiet.get(step);
+      if (group) group.push(link);
+      else quiet.set(step, [link]);
     }
-    context.stroke();
+    for (const [alpha, group] of quiet) {
+      context.globalAlpha = Math.max(alpha, 0.05);
+      strokeLinks(group, colours['--color-control'], stroke);
+    }
     if (strong.length) {
       context.globalAlpha = 1;
-      context.strokeStyle = colours['--color-accent'];
-      context.lineWidth = 1.6 / k;
-      context.beginPath();
-      for (const link of strong) {
-        context.moveTo(link.source.x, link.source.y);
-        context.lineTo(link.target.x, link.target.y);
-      }
-      context.stroke();
+      strokeLinks(strong, colours['--color-accent'], 1.6 * stroke);
     }
 
     for (const node of simNodes.current) {
-      context.globalAlpha = dimmed(node.id) ? 0.18 : 1;
+      context.globalAlpha = alphaOf(node.id);
       context.beginPath();
       context.arc(node.x, node.y, node.radius, 0, 2 * Math.PI);
-      context.fillStyle = colours[node.colour] || colours['--color-accent'];
-      context.fill();
+      if (node.ghost) {
+        // Not created yet: hollow, dashed outline.
+        context.fillStyle = colours['--color-surface'];
+        context.fill();
+        context.setLineDash([2 / k, 2 / k]);
+        context.lineWidth = 1.2 / k;
+        context.strokeStyle = colours['--color-muted'];
+        context.stroke();
+        context.setLineDash([]);
+      } else {
+        context.fillStyle = colours[node.colour] || colours['--color-accent'];
+        context.fill();
+      }
       const ringed = node.id === focus || node.id === hoverId.current || !!found?.has(node.id);
       if (ringed) {
         context.lineWidth = 2 / k;
@@ -175,21 +276,21 @@ export function GraphCanvas({
     context.textBaseline = 'top';
     context.lineJoin = 'round';
     for (const node of simNodes.current) {
-      const emphasised =
-        node.id === focus ||
-        !!highlight?.has(node.id) ||
-        (!!found?.has(node.id) && found.size <= 40);
-      if (!showLabel(node, k, emphasised, hubs) || (dimmed(node.id) && !emphasised)) continue;
-      context.globalAlpha = dimmed(node.id) ? 0.35 : 1;
+      const alpha = fade.get(node.id)?.label ?? 0;
+      if (alpha <= 0.02) continue;
+      context.globalAlpha = alpha;
       const top = node.y + node.radius + 3 / k;
       context.lineWidth = 3 / k;
       context.strokeStyle = colours['--color-surface'];
       context.strokeText(node.title, node.x, top);
-      context.fillStyle = colours['--color-secondary'];
+      context.fillStyle = node.ghost ? colours['--color-muted'] : colours['--color-secondary'];
       context.fillText(node.title, node.x, top);
     }
     context.globalAlpha = 1;
+    if (animating) frame.current = requestAnimationFrame(redraw.current);
   }, [adjacency, hubs]);
+  const redraw = useRef(draw);
+  redraw.current = draw;
 
   const schedule = useCallback(() => {
     if (!frame.current) frame.current = requestAnimationFrame(draw);
@@ -197,9 +298,9 @@ export function GraphCanvas({
 
   const fit = useCallback(() => {
     const { width, height } = size.current;
-    view.current = fitView(simNodes.current, width, height);
+    view.current = fitView(framed(), width, height);
     schedule();
-  }, [schedule]);
+  }, [schedule, framed]);
 
   // Rebuild the simulation when the data changes; keep positions of pages already placed.
   useEffect(() => {
@@ -210,9 +311,11 @@ export function GraphCanvas({
       // Phyllotaxis start: deterministic and already spread out.
       const angle = i * Math.PI * (3 - Math.sqrt(5));
       const radius = 10 * Math.sqrt(i + 0.5);
-      const pinned = pinFocus && node.id === focusId;
+      const pinned = node.id === pinnedId;
       return {
         ...node,
+        baseRadius: node.radius,
+        radius: node.radius * options.current.nodeSize,
         x: pinned ? 0 : (old?.x ?? radius * Math.cos(angle)),
         y: pinned ? 0 : (old?.y ?? radius * Math.sin(angle)),
         ...(pinned && { fx: 0, fy: 0 }),
@@ -224,33 +327,34 @@ export function GraphCanvas({
       const t = byId.get(target);
       return s && t ? [{ source: s, target: t, mutual }] : [];
     });
+    const forces = graphForces(options.current, count);
     const sim = forceSimulation<SimNode, SimLink>(simNodes.current)
       .force(
         'link',
         forceLink<SimNode, SimLink>(simLinks.current)
-          .distance(count > 300 ? 30 : 48)
-          .strength(0.4),
+          .distance(forces.distance)
+          .strength(forces.link),
       )
       .force(
         'charge',
         forceManyBody<SimNode>()
-          .strength(count > 300 ? -40 : -90)
+          .strength(-forces.repel)
           .theta(0.9)
-          .distanceMax(count > 300 ? 260 : 400),
+          .distanceMax(forces.repelDistance),
       )
-      .force('x', forceX<SimNode>(0).strength(0.05))
-      .force('y', forceY<SimNode>(0).strength(0.05))
+      .force('x', forceX<SimNode>(0).strength(forces.center))
+      .force('y', forceY<SimNode>(0).strength(forces.center))
       .force(
         'collide',
         forceCollide<SimNode>((node) => node.radius + 2),
       )
-      .alphaDecay(count > 300 ? 0.035 : 0.0228)
+      .alphaDecay(forces.decay)
       .on('tick', () => {
         for (const node of simNodes.current) placed.set(node.id, { x: node.x, y: node.y });
         // The camera follows the layout until the reader pans or zooms.
         if (!userMoved.current) {
           const { width, height } = size.current;
-          view.current = fitView(simNodes.current, width, height);
+          view.current = fitView(framed(), width, height);
         }
         schedule();
       });
@@ -260,9 +364,41 @@ export function GraphCanvas({
       sim.stop();
       sim.on('tick', null);
     };
-  }, [nodes, links, focusId, pinFocus, schedule]);
+  }, [nodes, links, pinnedId, schedule, framed]);
 
   useEffect(schedule, [matches, focusId, schedule]);
+
+  // Settings change the running layout in place: sizes, then forces, then a gentle re-heat.
+  const { nodeSize, centerForce, repelForce, linkForce, linkDistance } = settings;
+  useEffect(() => {
+    const sim = simulation.current;
+    if (!sim) return;
+    for (const node of simNodes.current) node.radius = node.baseRadius * nodeSize;
+    const forces = graphForces(
+      { ...options.current, nodeSize, centerForce, repelForce, linkForce, linkDistance },
+      simNodes.current.length,
+    );
+    sim
+      .force<ReturnType<typeof forceLink<SimNode, SimLink>>>('link')
+      ?.distance(forces.distance)
+      .strength(forces.link);
+    sim.force<ReturnType<typeof forceManyBody<SimNode>>>('charge')?.strength(-forces.repel);
+    sim.force<ReturnType<typeof forceX<SimNode>>>('x')?.strength(forces.center);
+    sim.force<ReturnType<typeof forceY<SimNode>>>('y')?.strength(forces.center);
+    sim
+      .force<ReturnType<typeof forceCollide<SimNode>>>('collide')
+      ?.radius((node) => node.radius + 2);
+    sim.alpha(Math.max(sim.alpha(), 0.3)).restart();
+  }, [nodeSize, centerForce, repelForce, linkForce, linkDistance]);
+
+  // Display-only settings just redraw.
+  useEffect(schedule, [settings.arrows, settings.linkWidth, settings.labelZoom, schedule]);
+
+  // A new selection re-frames the camera (and it keeps following the layout again).
+  useEffect(() => {
+    userMoved.current = false;
+    fit();
+  }, [frameIds, fit]);
 
   // Canvas size follows its box (device-pixel sharp).
   useEffect(() => {
@@ -275,7 +411,7 @@ export function GraphCanvas({
       size.current = { width, height, dpr };
       element.width = Math.max(1, Math.round(width * dpr));
       element.height = Math.max(1, Math.round(height * dpr));
-      if (!userMoved.current) view.current = fitView(simNodes.current, width, height);
+      if (!userMoved.current) view.current = fitView(framed(), width, height);
       schedule();
     };
     resize();
@@ -285,7 +421,7 @@ export function GraphCanvas({
     return () => {
       observer.disconnect();
     };
-  }, [schedule]);
+  }, [schedule, framed]);
 
   // Wheel zoom needs a non-passive listener to keep the page from scrolling.
   useEffect(() => {
@@ -311,6 +447,8 @@ export function GraphCanvas({
   useEffect(
     () => () => {
       if (frame.current) cancelAnimationFrame(frame.current);
+      // Reset so a remount (React StrictMode) can schedule frames again.
+      frame.current = 0;
     },
     [],
   );
@@ -394,12 +532,28 @@ export function GraphCanvas({
           if (!current || current.pointer !== event.pointerId) return;
           if (current.type === 'node') {
             simulation.current?.alphaTarget(0);
-            const pinned = pinFocus && current.node.id === focusId;
-            if (!pinned) {
+            if (current.node.id !== pinnedId) {
               current.node.fx = null;
               current.node.fy = null;
             }
-            if (!current.moved) onOpen(current.node);
+            if (!current.moved) {
+              const newTab = event.metaKey || event.ctrlKey;
+              if (newTab || !onSelect) open(current.node, newTab);
+              else onSelect(current.node);
+            }
+          }
+        }}
+        onDoubleClick={(event) => {
+          if (!onSelect) return;
+          const node = pick(local(event));
+          if (node) open(node, false);
+        }}
+        onAuxClick={(event) => {
+          if (event.button !== 1) return;
+          const node = pick(local(event));
+          if (node) {
+            event.preventDefault();
+            open(node, true);
           }
         }}
         onPointerLeave={() => {

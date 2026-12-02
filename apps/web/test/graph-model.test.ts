@@ -1,23 +1,36 @@
 import { describe, expect, it } from 'vitest';
+import { buildFolderTree } from '@md-wiki/domain';
+import { buildPageTree } from '../src/features/navigation/model';
 import {
+  DEFAULT_GRAPH_SETTINGS,
+  GRAPH_SLIDERS,
   MAX_RADIUS,
   MIN_RADIUS,
   TOPIC_COLOURS,
+  approach,
+  arrowHead,
+  drawnSummary,
   filterGraph,
+  ghostTitle,
+  graphForces,
   fitView,
   graphHref,
   graphModel,
+  graphSelection,
   graphSummary,
   hubDegree,
+  labelOpacity,
   localLinks,
   neighbourhood,
   nodeAt,
   nodeDetails,
   nodeRadius,
   pan,
+  parseGraphSettings,
   rankedPages,
   showLabel,
   toWorld,
+  treeSelection,
   zoomAt,
   type GraphDto,
 } from '../src/features/graph/model';
@@ -47,6 +60,7 @@ const dto: GraphDto = {
     { source: 'a/one.md', target: 'a/one.md' },
     { source: 'a/one.md', target: 'gone.md' },
   ],
+  unresolved: [],
 };
 const model = graphModel(dto);
 
@@ -62,6 +76,7 @@ describe('graphModel', () => {
         node(`t${String(i)}/p.md`, 'P', topic(`t${String(i)}`, `T${String(i)}`)),
       ),
       edges: [],
+      unresolved: [],
     });
     expect(many.topics[6]?.colour).toBe(TOPIC_COLOURS[0]);
   });
@@ -91,7 +106,7 @@ describe('graphModel', () => {
   });
 
   it('is empty for an empty wiki', () => {
-    expect(graphModel({ nodes: [], edges: [] })).toMatchObject({
+    expect(graphModel({ nodes: [], edges: [], unresolved: [] })).toMatchObject({
       nodes: [],
       links: [],
       topics: [],
@@ -210,5 +225,230 @@ describe('camera', () => {
     expect(hubDegree([])).toBe(0);
     expect(hubDegree([{ degree: 1 }, { degree: 2 }])).toBe(3);
     expect(hubDegree(Array.from({ length: 40 }, (_, i) => ({ degree: i })))).toBe(38);
+  });
+});
+
+describe('tree ↔ graph selection (D-257)', () => {
+  const model = graphModel(dto);
+
+  it('marks only the selected branch, and the search narrows inside it', () => {
+    const scope = new Set(['a/one.md', 'a/two.md', 'gone.md']);
+    expect(filterGraph(model, { query: '', hiddenTopics: new Set(), scope }).matches).toEqual(
+      new Set(['a/one.md', 'a/two.md']),
+    );
+    expect(filterGraph(model, { query: 'two', hiddenTopics: new Set(), scope }).matches).toEqual(
+      new Set(['a/two.md']),
+    );
+    expect(
+      filterGraph(model, { query: 'three', hiddenTopics: new Set(), scope }).matches?.size,
+    ).toBe(0);
+    // A hidden topic drops its pages from the marks too; an empty branch marks nothing.
+    expect(
+      filterGraph(model, { query: '', hiddenTopics: new Set(['a']), scope }).matches?.size,
+    ).toBe(0);
+    expect(
+      filterGraph(model, { query: '', hiddenTopics: new Set(), scope: new Set() }).matches?.size,
+    ).toBe(0);
+    expect(
+      filterGraph(model, { query: '', hiddenTopics: new Set(), scope: null }).matches,
+    ).toBeNull();
+  });
+
+  it('frames a page with its neighbours, a branch with its drawn pages, else everything', () => {
+    expect(graphSelection(model, model.nodes, null)).toEqual({
+      focusId: null,
+      scope: null,
+      frame: null,
+    });
+    const page = graphSelection(model, model.nodes, { kind: 'page', path: 'a/one.md' });
+    expect(page.focusId).toBe('a/one.md');
+    expect(page.scope).toBeNull();
+    expect(page.frame).toEqual(new Set(['a/one.md', 'a/two.md', 'b/three.md']));
+    // A lone page frames itself; a hidden or unknown page frames everything.
+    expect(graphSelection(model, model.nodes, { kind: 'page', path: 'z/lone.md' }).frame).toEqual(
+      new Set(['z/lone.md']),
+    );
+    const visible = model.nodes.filter(({ topicId }) => topicId !== 'b');
+    expect(graphSelection(model, visible, { kind: 'page', path: 'b/three.md' }).frame).toBeNull();
+    expect(graphSelection(model, model.nodes, { kind: 'page', path: 'gone.md' }).frame).toBeNull();
+    // Neighbours in a hidden topic are left out of the frame.
+    expect(graphSelection(model, visible, { kind: 'page', path: 'a/one.md' }).frame).toEqual(
+      new Set(['a/one.md', 'a/two.md']),
+    );
+
+    const branch = graphSelection(model, visible, {
+      kind: 'branch',
+      paths: ['a/one.md', 'b/three.md'],
+    });
+    expect(branch.focusId).toBeNull();
+    expect(branch.scope).toEqual(new Set(['a/one.md', 'b/three.md']));
+    expect(branch.frame).toEqual(new Set(['a/one.md']));
+    expect(graphSelection(model, model.nodes, { kind: 'branch', paths: [] }).frame).toBeNull();
+  });
+
+  it('reads a tree row id as a selection, pages even before the tree loads', () => {
+    const label = {
+      label: 'reviewed' as const,
+      spread: { checked: 0, reviewed: 1, not_reviewed: 0, recheck: 0, error: 0 },
+    };
+    const page = (path: string, title: string) => ({
+      path,
+      title,
+      updatedAt: '2026-11-01T00:00:00Z',
+      pageLabel: label,
+    });
+    const topics = buildPageTree({
+      root: buildFolderTree([page('a/one.md', 'One'), page('a/sub/two.md', 'Two')]),
+    });
+    expect(treeSelection(topics, null)).toEqual({ selection: null, node: undefined });
+    expect(treeSelection([], 'page:a/one.md').selection).toEqual({
+      kind: 'page',
+      path: 'a/one.md',
+    });
+    expect(treeSelection(topics, 'page:a/one.md').node?.name).toBe('One');
+    expect(treeSelection(topics, 'folder:a').selection).toEqual({
+      kind: 'branch',
+      paths: ['a/sub/two.md', 'a/one.md'],
+    });
+    expect(treeSelection(topics, 'folder:a/sub').selection).toEqual({
+      kind: 'branch',
+      paths: ['a/sub/two.md'],
+    });
+    // A folder needs the tree; an unknown one selects nothing.
+    expect(treeSelection([], 'folder:a').selection).toBeNull();
+    expect(treeSelection(topics, 'folder:a/gone').selection).toBeNull();
+  });
+});
+
+describe('unresolved links as ghost nodes (D-258)', () => {
+  const withGhosts = graphModel({
+    ...dto,
+    unresolved: [
+      { source: 'a/one.md', target: 'missing/page.md' },
+      { source: 'a/two.md', target: 'missing/page.md' },
+      { source: 'b/three.md', target: 'other.md' },
+      // Defensive: a target that is a page, or a source that is not one, is not a ghost.
+      { source: 'a/one.md', target: 'a/two.md' },
+      { source: 'gone.md', target: 'x.md' },
+    ],
+  });
+  const ghosts = withGhosts.nodes.filter(({ ghost }) => ghost);
+
+  it('adds one ghost per target, linked from each page that names it', () => {
+    expect(
+      ghosts.map(({ id, title, degree, linksIn }) => ({ id, title, degree, linksIn })),
+    ).toEqual([
+      { id: 'missing/page.md', title: 'page', degree: 2, linksIn: 2 },
+      { id: 'other.md', title: 'other', degree: 1, linksIn: 1 },
+    ]);
+    expect(withGhosts.links).toContainEqual({
+      source: 'a/two.md',
+      target: 'missing/page.md',
+      mutual: false,
+    });
+    expect(withGhosts.topics).toEqual(model.topics);
+    expect(neighbourhood(withGhosts, 'missing/page.md')).toEqual(
+      new Set(['missing/page.md', 'a/one.md', 'a/two.md']),
+    );
+    expect(ghostTitle('a/b/Some Note.MD')).toBe('Some Note');
+    expect(ghosts.map(nodeDetails)).toEqual([
+      'Not created yet · linked from 2 pages',
+      'Not created yet · linked from 1 page',
+    ]);
+  });
+
+  it('hides ghosts by default, shows them on request and drops those whose pages are hidden', () => {
+    const none = filterGraph(withGhosts, { query: '', hiddenTopics: new Set() });
+    expect(none.nodes.some(({ ghost }) => ghost)).toBe(false);
+    const all = filterGraph(withGhosts, {
+      query: '',
+      hiddenTopics: new Set(),
+      showUnresolved: true,
+    });
+    expect(all.nodes.filter(({ ghost }) => ghost)).toHaveLength(2);
+    const noBeta = filterGraph(withGhosts, {
+      query: '',
+      hiddenTopics: new Set(['b']),
+      showUnresolved: true,
+    });
+    expect(noBeta.nodes.map(({ id }) => id)).not.toContain('other.md');
+    expect(drawnSummary(all.nodes, all.links)).toBe('4 pages · 2 links · 2 not created');
+    expect(rankedPages(all.nodes, null).some(({ ghost }) => ghost)).toBe(false);
+  });
+
+  it('hides orphans: pages without a drawn link, after the other filters', () => {
+    const shown = filterGraph(model, { query: '', hiddenTopics: new Set(), showOrphans: false });
+    expect(shown.nodes.map(({ id }) => id)).not.toContain('z/lone.md');
+    expect(shown.nodes).toHaveLength(3);
+    // Hiding Alpha leaves Beta's page without links: it becomes an orphan too.
+    const onlyBeta = filterGraph(model, {
+      query: '',
+      hiddenTopics: new Set(['a']),
+      showOrphans: false,
+    });
+    expect(onlyBeta.nodes).toEqual([]);
+    expect(onlyBeta.links).toEqual([]);
+  });
+});
+
+describe('display helpers', () => {
+  it('fades labels in across 70–100 % of the threshold zoom (hubs at half of it)', () => {
+    expect(labelOpacity({ degree: 0 }, 0.1, true, 3)).toBe(1);
+    expect(labelOpacity({ degree: 0 }, 0.84, false, 3, 1.2)).toBe(0);
+    expect(labelOpacity({ degree: 0 }, 1.02, false, 3, 1.2)).toBeCloseTo(0.5);
+    expect(labelOpacity({ degree: 0 }, 2, false, 3, 1.2)).toBe(1);
+    expect(labelOpacity({ degree: 5 }, 0.51, false, 3, 1.2)).toBeCloseTo(0.5);
+    expect(labelOpacity({ degree: 5 }, 0.51, false, 0, 1.2)).toBe(0);
+  });
+
+  it('eases toward a target and snaps when close', () => {
+    expect(approach(0, 1, 0.25)).toBe(0.25);
+    expect(approach(0.995, 1)).toBe(1);
+    expect(approach(1, 0.18)).toBeLessThan(1);
+  });
+
+  it('puts the arrow tip on the target rim, or none when the nodes overlap', () => {
+    const head = arrowHead({ x: 0, y: 0 }, { x: 100, y: 0, radius: 10 }, 6);
+    expect(head?.tip).toEqual({ x: 90, y: 0 });
+    expect(head?.left.x).toBeCloseTo(84);
+    expect(Math.abs((head?.left.y ?? 0) - (head?.right.y ?? 0))).toBeCloseTo(6);
+    expect(arrowHead({ x: 0, y: 0 }, { x: 12, y: 0, radius: 10 }, 6)).toBeNull();
+  });
+});
+
+describe('graph settings', () => {
+  it('falls back to the defaults for missing, invalid or unknown stored values', () => {
+    expect(parseGraphSettings(null)).toEqual(DEFAULT_GRAPH_SETTINGS);
+    expect(parseGraphSettings('not json')).toEqual(DEFAULT_GRAPH_SETTINGS);
+    expect(parseGraphSettings('[1,2]')).toEqual(DEFAULT_GRAPH_SETTINGS);
+    expect(
+      parseGraphSettings(
+        JSON.stringify({ arrows: true, showOrphans: 'no', nodeSize: 'big', extra: 1 }),
+      ),
+    ).toEqual({ ...DEFAULT_GRAPH_SETTINGS, arrows: true });
+  });
+
+  it('clamps numbers to the slider ranges', () => {
+    const parsed = parseGraphSettings(JSON.stringify({ repelForce: 10_000, linkDistance: -5 }));
+    expect(parsed.repelForce).toBe(GRAPH_SLIDERS.repelForce.max);
+    expect(parsed.linkDistance).toBe(GRAPH_SLIDERS.linkDistance.min);
+    for (const [key, { min, max }] of Object.entries(GRAPH_SLIDERS)) {
+      const value = DEFAULT_GRAPH_SETTINGS[key as keyof typeof GRAPH_SLIDERS];
+      expect(value).toBeGreaterThanOrEqual(min);
+      expect(value).toBeLessThanOrEqual(max);
+    }
+  });
+
+  it('keeps the original forces by default and softens them above 300 nodes', () => {
+    expect(graphForces(DEFAULT_GRAPH_SETTINGS, 10)).toMatchObject({
+      center: 0.05,
+      repel: 90,
+      link: 0.4,
+      distance: 48,
+    });
+    const large = graphForces(DEFAULT_GRAPH_SETTINGS, 301);
+    expect(large.repel).toBeCloseTo(40);
+    expect(large.distance).toBeCloseTo(30);
+    expect(large.repelDistance).toBe(260);
   });
 });

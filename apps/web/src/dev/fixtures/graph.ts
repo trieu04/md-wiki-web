@@ -40,5 +40,6 @@ export function visualGraph(params: URLSearchParams): GraphDto {
       topic: { id: topic, name: names.get(topic) ?? topic },
     })),
     edges: graph.edges.map(({ source, target }) => ({ source, target })),
+    unresolved: graph.unresolvedLinks.map(({ source, target }) => ({ source, target })),
   };
 }

@@ -1413,13 +1413,14 @@ After a publication is `done`, once per publication: page authors are told it wa
 interface GraphNodeDto { path: string; title: string; topic: { id: string; name: string };
   linksOut: number; linksIn: number; unresolved: number }
 interface GraphEdgeDto { source: string; target: string }   // directed: source links to target
-interface GraphDto { nodes: GraphNodeDto[]; edges: GraphEdgeDto[] }
+interface GraphDto { nodes: GraphNodeDto[]; edges: GraphEdgeDto[];
+  unresolved: GraphEdgeDto[] }   // D-258: target = wiki path that is not a node
 ```
 
 - **Nodes** = every indexed page the caller can read — exactly the page set `/wiki/tree` returns (there is no per-page visibility beyond `wiki.read`); sorted by path (byte order). Titles and topic names as in the tree.
 - **Links** are read from each page's **current** snapshot (status block stripped) by `domain/links.ts#extractPageLinks`: Markdown links and reference links whose URL is relative to the page (`other.md`, `../t/p.md#a`, query/fragment dropped, percent-decoded) or the app route `/wiki/<path>`; wikilinks `[[path]]`, `[[path#anchor|alias]]` resolved like the renderer's `remark-wiki-link` hrefs (§10: wiki-root path, `.md` appended, `validateWikiPath`). Not links: external URLs (any scheme, `//host`), in-page `#anchors`, images, unused definitions, anything in code spans/blocks, paths that leave the wiki root or do not end in `.md`.
-- **Edges** (`domain/links.ts#buildLinkGraph`): one per distinct (source, target); self-links dropped; links to a path that is not a node (never existed, not indexed, or not readable) never become edges and never reveal the target — they only add to the source's `unresolved`. Cycles and mutual links are kept (a mutual link is two edges). Sorted by source, then target. `linksOut`/`linksIn` count distinct visible pages.
-- **Neighbourhood** (`domain/links.ts#graphNeighbourhood`): with `path`, the nodes within `depth` hops following edges in both directions, and the edges among them; node counts stay those of the whole graph.
+- **Edges** (`domain/links.ts#buildLinkGraph`): one per distinct (source, target); self-links dropped; links to a path that is not a node (never existed, not indexed, or not readable) never become edges and never reveal the target — they add to the source's `unresolved` and are listed once per distinct (source, target) in `GraphDto.unresolved` (D-258; the target is the resolved path as written in the source page, which the caller can read anyway; sorted by source, then target). Cycles and mutual links are kept (a mutual link is two edges). Sorted by source, then target. `linksOut`/`linksIn` count distinct visible pages.
+- **Neighbourhood** (`domain/links.ts#graphNeighbourhood`): with `path`, the nodes within `depth` hops following edges in both directions, the edges among them and the unresolved links of those nodes; node counts stay those of the whole graph.
 - Errors: `path` fails path validation → `400 INVALID_PATH`; `path` is not an indexed page → `404 NOT_FOUND`; `depth` not 1 or 2 → `400 VALIDATION_FAILED`.
 - The service caches extracted links per path and content hash (process memory), so a request parses only pages whose current snapshot changed; an undecodable snapshot contributes no links. Web query key `['wiki.graph', params]`, invalidated by SSE `page.changed`.
 

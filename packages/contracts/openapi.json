@@ -9530,11 +9530,18 @@
             "items": {
               "$ref": "#/components/schemas/GraphEdgeDto"
             }
+          },
+          "unresolved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GraphEdgeDto"
+            }
           }
         },
         "required": [
           "nodes",
-          "edges"
+          "edges",
+          "unresolved"
         ]
       },
       "LabelDto": {

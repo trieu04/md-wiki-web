@@ -145,6 +145,13 @@ describe('buildLinkGraph', () => {
     expect(graph.nodes.map(({ path }) => path)).not.toContain('wiki-meta/hidden.md');
   });
 
+  it('lists each unresolved link once, sorted, and never one from a page that is not visible', () => {
+    expect(graph.unresolvedLinks).toEqual([
+      { source: 'a/one.md', target: 'gone/deleted.md' },
+      { source: 'a/one.md', target: 'wiki-meta/hidden.md' },
+    ]);
+  });
+
   it('keeps both directions of a mutual link and ignores duplicate page rows', () => {
     const mutual = buildLinkGraph(
       [...pages, pages[0] as GraphPageInput],
@@ -158,7 +165,11 @@ describe('buildLinkGraph', () => {
   });
 
   it('is empty for no pages', () => {
-    expect(buildLinkGraph([], new Map([['x.md', ['y.md']]]))).toEqual({ nodes: [], edges: [] });
+    expect(buildLinkGraph([], new Map([['x.md', ['y.md']]]))).toEqual({
+      nodes: [],
+      edges: [],
+      unresolvedLinks: [],
+    });
   });
 });
 
@@ -188,6 +199,22 @@ describe('graphNeighbourhood', () => {
       { source: 'b/three.md', target: 'a/two.md' },
     ]);
     expect(local?.nodes.find(({ path }) => path === 'b/three.md')?.linksIn).toBe(1);
+  });
+
+  it('keeps the unresolved links of the pages it reached only', () => {
+    const broken = buildLinkGraph(
+      pages,
+      new Map([
+        ['a/one.md', ['a/two.md', 'gone/one.md']],
+        ['b/three.md', ['gone/three.md']],
+      ]),
+    );
+    expect(graphNeighbourhood(broken, 'a/two.md', 1)?.unresolvedLinks).toEqual([
+      { source: 'a/one.md', target: 'gone/one.md' },
+    ]);
+    expect(graphNeighbourhood(broken, 'b/three.md', 0)?.unresolvedLinks).toEqual([
+      { source: 'b/three.md', target: 'gone/three.md' },
+    ]);
   });
 
   it('terminates on cycles and returns null for an unknown centre', () => {

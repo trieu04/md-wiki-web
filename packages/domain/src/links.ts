@@ -145,15 +145,20 @@ export interface LinkGraphEdge {
 export interface LinkGraph {
   readonly nodes: readonly LinkGraphNode[];
   readonly edges: readonly LinkGraphEdge[];
+  /**
+   * Links whose target is not a visible page (D-258): one per distinct (source, target). The
+   * target is the resolved wiki path as written in the source page, which the caller can read.
+   */
+  readonly unresolvedLinks: readonly LinkGraphEdge[];
 }
 
 const byKey = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * Builds the directed page graph. `pages` is the set of pages the caller may see; links to any
- * other path (missing, deleted or not visible) never become edges and never reveal the target,
- * they only count as `unresolved` on the linking page. Duplicate links collapse to one edge,
- * self-links are dropped, cycles are kept as they are.
+ * other path (missing, deleted or not indexed) never become edges: they count as `unresolved` on
+ * the linking page and are listed in `unresolvedLinks` (the path as written in that page, D-258).
+ * Duplicate links collapse to one edge, self-links are dropped, cycles are kept as they are.
  */
 export function buildLinkGraph(
   pages: readonly GraphPageInput[],
@@ -162,6 +167,7 @@ export function buildLinkGraph(
   const visible = new Map<string, GraphPageInput>();
   for (const page of pages) if (!visible.has(page.path)) visible.set(page.path, page);
   const edges: LinkGraphEdge[] = [];
+  const broken: LinkGraphEdge[] = [];
   const outgoing = new Map<string, number>();
   const incoming = new Map<string, number>();
   const unresolved = new Map<string, number>();
@@ -171,6 +177,7 @@ export function buildLinkGraph(
       if (target === source) continue;
       if (!visible.has(target)) {
         unresolved.set(source, (unresolved.get(source) ?? 0) + 1);
+        broken.push({ source, target });
         continue;
       }
       edges.push({ source, target });
@@ -178,7 +185,10 @@ export function buildLinkGraph(
       incoming.set(target, (incoming.get(target) ?? 0) + 1);
     }
   }
-  edges.sort((a, b) => byKey(a.source, b.source) || byKey(a.target, b.target));
+  const bySourceTarget = (a: LinkGraphEdge, b: LinkGraphEdge) =>
+    byKey(a.source, b.source) || byKey(a.target, b.target);
+  edges.sort(bySourceTarget);
+  broken.sort(bySourceTarget);
   const nodes = [...visible.values()]
     .sort((a, b) => byKey(a.path, b.path))
     .map(({ path, title, topic }) => ({
@@ -189,12 +199,13 @@ export function buildLinkGraph(
       linksIn: incoming.get(path) ?? 0,
       unresolved: unresolved.get(path) ?? 0,
     }));
-  return { nodes, edges };
+  return { nodes, edges, unresolvedLinks: broken };
 }
 
 /**
- * The pages within `depth` link hops of `center` (links followed in both directions) and the
- * edges among them. Node counts stay those of the whole graph. `null` when `center` is not a node.
+ * The pages within `depth` link hops of `center` (links followed in both directions), the edges
+ * among them and the unresolved links of those pages. Node counts stay those of the whole graph.
+ * `null` when `center` is not a node.
  */
 export function graphNeighbourhood(
   graph: LinkGraph,
@@ -228,5 +239,6 @@ export function graphNeighbourhood(
   return {
     nodes: graph.nodes.filter(({ path }) => reached.has(path)),
     edges: graph.edges.filter(({ source, target }) => reached.has(source) && reached.has(target)),
+    unresolvedLinks: graph.unresolvedLinks.filter(({ source }) => reached.has(source)),
   };
 }

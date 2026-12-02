@@ -2562,6 +2562,7 @@ export interface components {
         GraphDto: {
             edges: components["schemas"]["GraphEdgeDto"][];
             nodes: components["schemas"]["GraphNodeDto"][];
+            unresolved: components["schemas"]["GraphEdgeDto"][];
         };
         GraphEdgeDto: {
             source: string;

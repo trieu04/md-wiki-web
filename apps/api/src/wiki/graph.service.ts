@@ -80,6 +80,7 @@ export class WikiGraphService {
         unresolved,
       })),
       edges: graph.edges.map(({ source, target }) => ({ source, target })),
+      unresolved: graph.unresolvedLinks.map(({ source, target }) => ({ source, target })),
     };
   }
 

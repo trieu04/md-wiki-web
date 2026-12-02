@@ -1,5 +1,10 @@
 import type { components } from '@md-wiki/contracts';
-import { wikiPageHref } from '../navigation/model';
+import {
+  findPageTreeNode,
+  pageTreePaths,
+  wikiPageHref,
+  type PageTreeNode,
+} from '../navigation/model';
 
 export type GraphDto = components['schemas']['GraphDto'];
 
@@ -31,6 +36,8 @@ export type GraphNodeView = {
   linksOut: number;
   unresolved: number;
   radius: number;
+  /** A link target that is not a page (D-258): drawn hollow, cannot be opened. */
+  ghost: boolean;
 };
 /** One drawn line per page pair; `mutual` when both pages link to each other. */
 export type GraphLinkView = { source: string; target: string; mutual: boolean };
@@ -53,6 +60,11 @@ export const MAX_RADIUS = 16;
 /** Node size grows with the square root of the link count, capped. */
 export function nodeRadius(degree: number) {
   return Math.min(MAX_RADIUS, MIN_RADIUS + 2 * Math.sqrt(Math.max(0, degree)));
+}
+
+/** Title of an unresolved target: its file name without `.md`. */
+export function ghostTitle(path: string) {
+  return (path.split('/').pop() ?? path).replace(/\.md$/i, '');
 }
 
 export function graphModel(dto: GraphDto): GraphModel {
@@ -105,9 +117,47 @@ export function graphModel(dto: GraphDto): GraphModel {
       linksOut: node.linksOut,
       unresolved: node.unresolved,
       radius: nodeRadius(degree),
+      ghost: false,
     };
   });
-  return { nodes, links: [...pairs.values()], topics, adjacency };
+  // Unresolved targets (D-258) become ghost nodes linked from each page that names them.
+  const ghostSources = new Map<string, Set<string>>();
+  for (const { source, target } of dto.unresolved) {
+    if (!known.has(source) || known.has(target)) continue;
+    const sources = ghostSources.get(target) ?? new Set<string>();
+    sources.add(source);
+    ghostSources.set(target, sources);
+  }
+  const ghostLinks: GraphLinkView[] = [];
+  const ghosts = [...ghostSources]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([target, sources]) => {
+      for (const source of sources) {
+        ghostLinks.push({ source, target, mutual: false });
+        adjacent(source, target);
+        adjacent(target, source);
+      }
+      return {
+        id: target,
+        title: ghostTitle(target),
+        href: wikiPageHref(target),
+        topicId: '',
+        topicName: '',
+        colour: '--color-muted' as const,
+        degree: sources.size,
+        linksIn: sources.size,
+        linksOut: 0,
+        unresolved: 0,
+        radius: nodeRadius(sources.size),
+        ghost: true,
+      };
+    });
+  return {
+    nodes: [...nodes, ...ghosts],
+    links: [...pairs.values(), ...ghostLinks],
+    topics,
+    adjacency,
+  };
 }
 
 /** The node and its direct neighbours (hover highlight). */
@@ -116,46 +166,138 @@ export function neighbourhood(model: Pick<GraphModel, 'adjacency'>, id: string |
   return new Set([id, ...(model.adjacency.get(id) ?? [])]);
 }
 
-export type GraphFilter = { query: string; hiddenTopics: ReadonlySet<string> };
+export type GraphFilter = {
+  query: string;
+  hiddenTopics: ReadonlySet<string>;
+  /** Pages without any drawn link (default shown). */
+  showOrphans?: boolean;
+  /** Ghost nodes for unresolved link targets (default hidden, D-258). */
+  showUnresolved?: boolean;
+  /** Pages of the topic or folder selected in the tree (D-257); `null` = no branch. */
+  scope?: ReadonlySet<string> | null;
+};
 
 /**
- * Topic toggles remove pages (and their links) from the drawing; the search keeps every page
- * but marks matches (title or path, case-insensitive) so the rest can be dimmed.
+ * Topic toggles remove pages (and their links) from the drawing; ghosts go with the toggle or
+ * when no drawn page links to them; orphans (no drawn link left) go when hidden. The search and
+ * the selected tree branch keep every page but mark matches (title or path, case-insensitive,
+ * inside the branch when there is one) so the rest can be dimmed.
  */
-export function filterGraph(model: GraphModel, { query, hiddenTopics }: GraphFilter) {
-  const nodes = model.nodes.filter(({ topicId }) => !hiddenTopics.has(topicId));
-  const shown = new Set(nodes.map(({ id }) => id));
-  const links = model.links.filter(({ source, target }) => shown.has(source) && shown.has(target));
+export function filterGraph(
+  model: GraphModel,
+  { query, hiddenTopics, scope = null, showOrphans = true, showUnresolved = false }: GraphFilter,
+) {
+  let nodes = model.nodes.filter(({ topicId, ghost }) =>
+    ghost ? showUnresolved : !hiddenTopics.has(topicId),
+  );
+  let shown = new Set(nodes.map(({ id }) => id));
+  let links = model.links.filter(({ source, target }) => shown.has(source) && shown.has(target));
+  const linked = new Set(links.flatMap(({ source, target }) => [source, target]));
+  const keep = nodes.filter(({ id, ghost }) => linked.has(id) || (!ghost && showOrphans));
+  if (keep.length !== nodes.length) {
+    nodes = keep;
+    shown = new Set(nodes.map(({ id }) => id));
+    links = links.filter(({ source, target }) => shown.has(source) && shown.has(target));
+  }
   const needle = query.trim().toLocaleLowerCase('en');
-  const matches = needle
-    ? new Set(
-        nodes
-          .filter(
-            ({ title, id }) =>
-              title.toLocaleLowerCase('en').includes(needle) ||
-              id.toLocaleLowerCase('en').includes(needle),
-          )
-          .map(({ id }) => id),
-      )
-    : null;
+  const matches =
+    needle || scope
+      ? new Set(
+          nodes
+            .filter(
+              ({ title, id }) =>
+                (!scope || scope.has(id)) &&
+                (!needle ||
+                  title.toLocaleLowerCase('en').includes(needle) ||
+                  id.toLocaleLowerCase('en').includes(needle)),
+            )
+            .map(({ id }) => id),
+        )
+      : null;
   return { nodes, links, matches };
 }
 
 /** Pages for the list beside the graph: matches (or all), most linked first, then by title. */
 export function rankedPages(nodes: readonly GraphNodeView[], matches: ReadonlySet<string> | null) {
   return nodes
-    .filter(({ id }) => !matches || matches.has(id))
+    .filter(({ id, ghost }) => !ghost && (!matches || matches.has(id)))
     .sort(
       (a, b) =>
         b.degree - a.degree || a.title.localeCompare(b.title, 'en') || (a.id < b.id ? -1 : 1),
     );
 }
 
-export function graphSummary(nodes: number, links: number) {
-  return `${String(nodes)} ${nodes === 1 ? 'page' : 'pages'} · ${String(links)} ${links === 1 ? 'link' : 'links'}`;
+/** What the tree selected (D-257): one page, or the pages of a topic or folder. */
+export type GraphSelection =
+  { kind: 'page'; path: string } | { kind: 'branch'; paths: readonly string[] } | null;
+
+/**
+ * The tree row `id` as a graph selection. A page id works before the tree has loaded (so
+ * `/graph?focus=<path>` frames the page at once); a folder needs the tree.
+ */
+export function treeSelection(
+  topics: readonly PageTreeNode[],
+  id: string | null,
+): { selection: GraphSelection; node: PageTreeNode | undefined } {
+  if (!id) return { selection: null, node: undefined };
+  const node = findPageTreeNode(topics, id);
+  if (id.startsWith('page:')) return { selection: { kind: 'page', path: id.slice(5) }, node };
+  return { selection: node ? { kind: 'branch', paths: pageTreePaths(node) } : null, node };
+}
+
+/**
+ * How a tree selection shows in the graph: a page is ringed (`focusId`) and the camera frames it
+ * with its direct neighbours; a branch marks its pages (`scope`) and the camera frames them.
+ * Pages that are not drawn (hidden topic, unknown path) are left out of the frame; an empty
+ * frame means "fit everything".
+ */
+export function graphSelection(
+  model: Pick<GraphModel, 'adjacency'>,
+  shown: readonly Pick<GraphNodeView, 'id'>[],
+  selection: GraphSelection,
+): {
+  focusId: string | null;
+  scope: ReadonlySet<string> | null;
+  frame: ReadonlySet<string> | null;
+} {
+  if (!selection) return { focusId: null, scope: null, frame: null };
+  const drawn = new Set(shown.map(({ id }) => id));
+  const visible = (ids: Iterable<string>) => {
+    const set = new Set([...ids].filter((id) => drawn.has(id)));
+    return set.size ? set : null;
+  };
+  if (selection.kind === 'page')
+    return {
+      focusId: selection.path,
+      scope: null,
+      frame: drawn.has(selection.path) ? visible(neighbourhood(model, selection.path) ?? []) : null,
+    };
+  const scope = new Set(selection.paths);
+  return { focusId: null, scope, frame: visible(scope) };
+}
+
+export function graphSummary(nodes: number, links: number, unresolved = 0) {
+  const parts = [
+    `${String(nodes)} ${nodes === 1 ? 'page' : 'pages'}`,
+    `${String(links)} ${links === 1 ? 'link' : 'links'}`,
+    ...(unresolved ? [`${String(unresolved)} not created`] : []),
+  ];
+  return parts.join(' · ');
+}
+
+/** Summary counts of what is drawn: pages, page-to-page links and ghost targets. */
+export function drawnSummary(nodes: readonly GraphNodeView[], links: readonly GraphLinkView[]) {
+  const ghosts = new Set(nodes.filter(({ ghost }) => ghost).map(({ id }) => id));
+  return graphSummary(
+    nodes.length - ghosts.size,
+    links.filter(({ target }) => !ghosts.has(target)).length,
+    ghosts.size,
+  );
 }
 
 export function nodeDetails(node: GraphNodeView) {
+  if (node.ghost)
+    return `Not created yet · linked from ${String(node.linksIn)} ${node.linksIn === 1 ? 'page' : 'pages'}`;
   const parts = [
     `${String(node.linksOut)} outgoing`,
     `${String(node.linksIn)} incoming`,
@@ -241,14 +383,150 @@ export function nodeAt<T extends Point & { radius: number }>(
   return null;
 }
 
+/**
+ * Label opacity (0–1): emphasised pages always; everyone fades in between 70 % and 100 % of the
+ * `threshold` zoom; hubs do the same at half the threshold.
+ */
+export function labelOpacity(
+  node: Pick<GraphNodeView, 'degree'>,
+  k: number,
+  emphasised: boolean,
+  hubDegree: number,
+  threshold = DEFAULT_GRAPH_SETTINGS.labelZoom,
+) {
+  if (emphasised) return 1;
+  const hub = hubDegree > 0 && node.degree >= hubDegree;
+  const at = hub ? threshold / 2 : threshold;
+  return clamp((k - 0.7 * at) / (0.3 * at), 0, 1);
+}
+
 /** Labels: always for emphasised pages, for everyone once zoomed in, else for the hubs. */
 export function showLabel(
   node: Pick<GraphNodeView, 'degree'>,
   k: number,
   emphasised: boolean,
   hubDegree: number,
+  threshold = DEFAULT_GRAPH_SETTINGS.labelZoom,
 ) {
-  return emphasised || k >= 1.2 || (k >= 0.6 && hubDegree > 0 && node.degree >= hubDegree);
+  return labelOpacity(node, k, emphasised, hubDegree, threshold) >= 1;
+}
+
+/** Moves `current` toward `target` by `rate` (0–1); snaps when close enough. */
+export function approach(current: number, target: number, rate = 0.25) {
+  const next = current + (target - current) * rate;
+  return Math.abs(target - next) < 0.01 ? target : next;
+}
+
+/** Arrow head for a link: tip on the target's rim, `size` long; `null` when the nodes overlap. */
+export function arrowHead(
+  from: Point,
+  to: Point & { radius: number },
+  size: number,
+): { tip: Point; left: Point; right: Point } | null {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  if (length <= to.radius + size) return null;
+  const ux = dx / length;
+  const uy = dy / length;
+  const tip = { x: to.x - ux * to.radius, y: to.y - uy * to.radius };
+  const base = { x: tip.x - ux * size, y: tip.y - uy * size };
+  const half = size * 0.5;
+  return {
+    tip,
+    left: { x: base.x - uy * half, y: base.y + ux * half },
+    right: { x: base.x + uy * half, y: base.y - ux * half },
+  };
+}
+
+/* ---------- Settings (Obsidian-style filters, display and forces; kept in localStorage) ---------- */
+
+export type GraphSettings = {
+  showOrphans: boolean;
+  showUnresolved: boolean;
+  arrows: boolean;
+  /** Zoom at which every label is fully shown. */
+  labelZoom: number;
+  /** Node radius multiplier. */
+  nodeSize: number;
+  /** Link width in screen pixels. */
+  linkWidth: number;
+  centerForce: number;
+  repelForce: number;
+  linkForce: number;
+  linkDistance: number;
+};
+
+export const DEFAULT_GRAPH_SETTINGS: GraphSettings = {
+  showOrphans: true,
+  showUnresolved: false,
+  arrows: false,
+  labelZoom: 1.2,
+  nodeSize: 1,
+  linkWidth: 1,
+  centerForce: 0.05,
+  repelForce: 90,
+  linkForce: 0.4,
+  linkDistance: 48,
+};
+
+type NumericSetting = {
+  [K in keyof GraphSettings]: GraphSettings[K] extends number ? K : never;
+}[keyof GraphSettings];
+
+/** Slider ranges; values read back from storage are clamped to them. */
+export const GRAPH_SLIDERS: Record<
+  NumericSetting,
+  { label: string; min: number; max: number; step: number }
+> = {
+  labelZoom: { label: 'Label fade zoom', min: 0.3, max: 3, step: 0.1 },
+  nodeSize: { label: 'Node size', min: 0.5, max: 2.5, step: 0.1 },
+  linkWidth: { label: 'Link thickness', min: 0.5, max: 4, step: 0.1 },
+  centerForce: { label: 'Center force', min: 0, max: 0.3, step: 0.01 },
+  repelForce: { label: 'Repel force', min: 0, max: 400, step: 10 },
+  linkForce: { label: 'Link force', min: 0, max: 1, step: 0.05 },
+  linkDistance: { label: 'Link distance', min: 10, max: 250, step: 5 },
+};
+
+export const GRAPH_SETTINGS_KEY = 'md-wiki.graph.settings';
+
+/** Settings from stored JSON: unknown or invalid fields fall back to the defaults. */
+export function parseGraphSettings(raw: string | null): GraphSettings {
+  let value: unknown = null;
+  try {
+    value = raw ? JSON.parse(raw) : null;
+  } catch {
+    value = null;
+  }
+  const stored = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  const settings = { ...DEFAULT_GRAPH_SETTINGS };
+  for (const key of ['showOrphans', 'showUnresolved', 'arrows'] as const) {
+    const flag = stored[key];
+    if (typeof flag === 'boolean') settings[key] = flag;
+  }
+  for (const key of Object.keys(GRAPH_SLIDERS) as NumericSetting[]) {
+    const number = stored[key];
+    const { min, max } = GRAPH_SLIDERS[key];
+    if (typeof number === 'number' && Number.isFinite(number))
+      settings[key] = clamp(number, min, max);
+  }
+  return settings;
+}
+
+/**
+ * Forces for a graph of `count` nodes: the settings as given, softened above 300 nodes so large
+ * wikis stay readable and settle fast (same ratios as the original fixed values).
+ */
+export function graphForces(settings: GraphSettings, count: number) {
+  const large = count > 300;
+  return {
+    center: settings.centerForce,
+    repel: settings.repelForce * (large ? 40 / 90 : 1),
+    repelDistance: large ? 260 : 400,
+    link: settings.linkForce,
+    distance: settings.linkDistance * (large ? 30 / 48 : 1),
+    decay: large ? 0.035 : 0.0228,
+  };
 }
 
 /** Degree from which a node counts as a hub (top ~5 %, at least 3 links). */

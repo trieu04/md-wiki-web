@@ -6,7 +6,7 @@ import { Card } from '../../ui/Card';
 import { PillToggle } from '../../ui/PillToggle';
 import { QueryFailure } from '../../ui/QueryFailure';
 import { GraphCanvas } from './GraphCanvas';
-import { graphHref, graphModel, graphSummary, localLinks } from './model';
+import { filterGraph, graphHref, graphModel, graphSummary, localLinks } from './model';
 import { graphQueryOptions } from './queries';
 
 const linkClass = 'text-13 text-accent underline hover:text-accent-hover';
@@ -20,7 +20,14 @@ export function LocalGraphCard({ path }: { path: string }) {
     placeholderData: keepPreviousData,
   });
   const navigate = useNavigate();
-  const model = useMemo(() => (query.data ? graphModel(query.data) : null), [query.data]);
+  // The rail keeps to real pages: no ghost nodes for unresolved links (D-258).
+  const model = useMemo(
+    () =>
+      query.data
+        ? filterGraph(graphModel(query.data), { query: '', hiddenTopics: new Set() })
+        : null,
+    [query.data],
+  );
   const links = useMemo(
     () => (query.data ? localLinks(query.data, path) : null),
     [query.data, path],
@@ -73,7 +80,10 @@ export function LocalGraphCard({ path }: { path: string }) {
             focusId={path}
             pinFocus
             label={`Pages within ${String(depth)} ${depth === 1 ? 'link' : 'links'} of this page: ${graphSummary(model.nodes.length, model.links.length)}.`}
-            onOpen={(node) => void navigate({ href: node.href })}
+            onOpen={(node, { newTab }) => {
+              if (newTab) window.open(node.href, '_blank', 'noopener');
+              else void navigate({ href: node.href });
+            }}
           />
           <p className="text-12 text-muted">{links.summary}</p>
           {[
