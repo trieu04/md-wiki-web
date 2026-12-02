@@ -114,5 +114,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv run --with pytest pytest -q ../../tools/tests
+      - run: uv run --with pytest pytest -q ../../tests/tools
         working-directory: services/worker

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
 // P5-D: edit → submit → owner approves → auto-publish → Reviewed label; and a publish whose
-// write fails → blocked → owner resolution → published. Started by e2e/run.mjs (AUTO_PUBLISH=true).
+// write fails → blocked → owner resolution → published. Started by tests/e2e/run.mjs (AUTO_PUBLISH=true).
 const owner = { email: process.env.E2E_OWNER_EMAIL, password: process.env.E2E_OWNER_PASSWORD };
 const contributor = {
   email: process.env.E2E_CONTRIBUTOR_EMAIL,
@@ -105,7 +105,7 @@ test('a failed write blocks the page until the owner records what is on disk', a
   browser,
   page,
 }) => {
-  test.skip(!wikiRoot, 'E2E_WIKI_ROOT is set by e2e/run.mjs');
+  test.skip(!wikiRoot, 'E2E_WIKI_ROOT is set by tests/e2e/run.mjs');
   const folder = join(wikiRoot, 'microscopy');
   await propose(
     browser,

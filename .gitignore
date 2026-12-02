@@ -9,14 +9,13 @@ design/runtime/*
 !design/runtime/support.js
 design/reference/
 /design/reference.tmp-*/
-visual/report/
+.cache/
 .orchestrate/
 .pi-sessions/
 .venv/
 __pycache__/
 .docker-local/
 *.egg-info/
-test-results/
 backups/
 
 # OS and tool caches

@@ -1,10 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Started by e2e/run.mjs, which provides E2E_BASE_URL and the seeded accounts.
+// Started by tests/e2e/run.mjs, which provides E2E_BASE_URL and the seeded accounts.
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.mjs',
-  outputDir: '../test-results/e2e',
+  outputDir: '../../.cache/test-results/e2e',
   fullyParallel: false,
   workers: 1,
   retries: 0,

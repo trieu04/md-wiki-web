@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 // P6-04…06: a reader asks a question on a section → a reviewer (the owner) replies → the topic is
-// closed as resolved, and the reader sees the answer. Started by e2e/run.mjs.
+// closed as resolved, and the reader sees the answer. Started by tests/e2e/run.mjs.
 const reader = { email: process.env.E2E_READER_EMAIL, password: process.env.E2E_READER_PASSWORD };
 const owner = { email: process.env.E2E_OWNER_EMAIL, password: process.env.E2E_OWNER_PASSWORD };
 

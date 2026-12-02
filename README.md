@@ -93,7 +93,7 @@ At boot the API seeds the owner and reviewer agent, reindexes the wiki folder, r
 | `pnpm contracts:gen` / `pnpm contracts:check`                  | regenerate `packages/contracts` from the API DTOs and job schemas / fail on drift                                                                              |
 | `pnpm e2e`                                                     | Playwright flows against a throwaway stack (below)                                                                                                             |
 | `pnpm a11y`                                                    | axe WCAG 2.1 AA + keyboard checks on every screen of the fixture build                                                                                         |
-| `pnpm design:shots` / `pnpm visual:shots`                      | render design-frame references / screenshot the app for pixel comparison (`tools/visual/README.md`)                                                            |
+| `pnpm design:shots` / `pnpm visual:shots`                      | render design-frame references / screenshot the app for pixel comparison (`tests/visual/README.md`)                                                            |
 | `make backup` / `make restore FROM=…` / `make rehearse-backup` | backup and restore ([docs/operations.md](docs/operations.md))                                                                                                  |
 
 CI (`.github/workflows/ci.yml`) runs build, migrations, `pnpm check`, `contracts:check`, worker ruff/mypy/pytest and the tooling tests against Postgres and Redis service containers.
@@ -102,18 +102,18 @@ CI (`.github/workflows/ci.yml`) runs build, migrations, `pnpm check`, `contracts
 
 `pnpm e2e` runs the reader flow against a live, throwaway stack. It needs the dev Postgres and
 Redis (`make up`) and the `DATABASE_URL`/`REDIS_URL` from `.env`; nothing in the developer schema or
-in `wiki-sample/` is touched. `e2e/run.mjs`:
+in `wiki-sample/` is touched. `tests/e2e/run.mjs`:
 
 1. builds `@md-wiki/api` and `@md-wiki/web` (skip with `E2E_SKIP_BUILD=1` when they are fresh);
 2. runs `prisma migrate deploy` into a new schema `e2e_<uuid>` and copies `wiki-sample/` to a temp dir;
 3. starts the built API on free loopback ports with a generated owner password (the owner is seeded
    on boot), then creates a reader account through `POST /api/v1/admin/users`;
 4. serves the production web build with `vite preview`, which proxies `/api/v1` to that API;
-5. runs `playwright test -c e2e/playwright.config.mjs` (extra arguments are passed through, e.g.
+5. runs `playwright test -c tests/e2e/playwright.config.mjs` (extra arguments are passed through, e.g.
    `pnpm e2e --headed`), then stops both servers, drops the schema and deletes the temp wiki.
 
-Specs live in `e2e/*.spec.mjs`. `E2E_VERBOSE=1` streams the API and preview logs; traces of failed
-tests go to `test-results/e2e/`.
+Specs live in `tests/e2e/*.spec.mjs`. `E2E_VERBOSE=1` streams the API and preview logs; traces of failed
+tests go to `.cache/test-results/e2e/`.
 
 ## Repository layout
 
@@ -128,5 +128,5 @@ tests go to `test-results/e2e/`.
 | `rules/quality.md`                      | quality-check rules read by the API/worker                                                                                                                                      |
 | `wiki-sample/`                          | small wiki used in development and tests                                                                                                                                        |
 | `infra/`                                | docker-compose for Postgres + Redis                                                                                                                                             |
-| `tools/`                                | dev launcher, backup/restore, a11y audit, design/visual screenshot tooling, demo seed                                                                                           |
-| `e2e/`                                  | Playwright specs and runner                                                                                                                                                     |
+| `tools/`                                | dev launcher, backup/restore, design-frame reference renderer, demo seed                                                                                                        |
+| `tests/`                                | e2e (Playwright specs and runner), a11y audit, visual screenshot comparison, pytest for the dev launcher and Makefile                                                           |

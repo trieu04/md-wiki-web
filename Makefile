@@ -71,12 +71,12 @@ dev: up
 
 check:
 	pnpm check
-	cd services/worker && uv run --with pytest pytest -q ../../tools/tests
+	cd services/worker && uv run --with pytest pytest -q ../../tests/tools
 	cd services/worker && uv run ruff check src tests && uv run mypy src && uv run pytest
 
 test:
 	pnpm test
-	cd services/worker && uv run --with pytest pytest -q ../../tools/tests
+	cd services/worker && uv run --with pytest pytest -q ../../tests/tools
 	cd services/worker && uv run pytest
 
 # Backup and restore (P10-01, docs/operations.md). pg_dump/psql run inside the Postgres container.

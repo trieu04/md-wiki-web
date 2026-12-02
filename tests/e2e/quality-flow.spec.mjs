@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// P7-05/06: the quality check is advisory and needs no worker. Started by e2e/run.mjs, which runs
+// P7-05/06: the quality check is advisory and needs no worker. Started by tests/e2e/run.mjs, which runs
 // no worker, so runs stay queued (or fail if another worker on the same Redis picks them up and
 // cannot report back); every assertion accepts any non-finished state the card can show.
 const owner = { email: process.env.E2E_OWNER_EMAIL, password: process.env.E2E_OWNER_PASSWORD };

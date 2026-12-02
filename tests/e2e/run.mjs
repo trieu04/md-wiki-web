@@ -14,7 +14,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
 import { parseEnv } from 'node:util';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
+const root = fileURLToPath(new URL('../..', import.meta.url));
 const api = join(root, 'apps/api');
 const web = join(root, 'apps/web');
 const children = [];
@@ -177,7 +177,7 @@ async function main() {
     log('running Playwright');
     const result = spawnSync(
       'pnpm',
-      ['exec', 'playwright', 'test', '-c', 'e2e/playwright.config.mjs', ...argv.slice(2)],
+      ['exec', 'playwright', 'test', '-c', 'tests/e2e/playwright.config.mjs', ...argv.slice(2)],
       {
         cwd: root,
         stdio: 'inherit',

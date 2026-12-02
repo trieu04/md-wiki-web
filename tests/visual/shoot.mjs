@@ -10,8 +10,8 @@ import { argv } from 'node:process';
 import { parseArgs } from 'node:util';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 import { chromium } from 'playwright';
-import { cropPlan, layoutProbeStyle, markLayoutColumns } from '../design-ref/crops.mjs';
-import referenceConfig from '../design-ref/variants.json' with { type: 'json' };
+import { cropPlan, layoutProbeStyle, markLayoutColumns } from '../../tools/design-ref/crops.mjs';
+import referenceConfig from '../../tools/design-ref/variants.json' with { type: 'json' };
 import canvas from '../../design/v4/canvas.json' with { type: 'json' };
 import { diffPng, maskRowsFor } from './diff.mjs';
 import { pageHistoryCapture, pageReadingCases } from './page-reading.mjs';
@@ -484,7 +484,7 @@ async function main() {
       'Usage: pnpm visual:shots --task <ID> [--config <cases.mjs> | --gallery] | pnpm visual:shots --self-test',
     );
     log(
-      'A config default-exports [{ frame, variant, path, ready, prepare? }]; see tools/visual/README.md.',
+      'A config default-exports [{ frame, variant, path, ready, prepare? }]; see tests/visual/README.md.',
     );
     return;
   }
@@ -513,7 +513,7 @@ async function main() {
           manifest,
         );
   }
-  const { index } = await writeReport(join(root, 'visual/report'), task, images);
+  const { index } = await writeReport(join(root, '.cache/visual-report'), task, images);
   log(`Wrote ${images.length} captures to ${index}`);
 }
 
