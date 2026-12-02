@@ -1,6 +1,6 @@
 # Fourier ptychography
 
-**Fourier ptychography** is a computational imaging technique based on optical microscopy that consists in the synthesis of a wider [[microscopy/numerical-aperture|numerical aperture]] from a set of full-field images acquired at various coherent illumination angles,[^rc3d851][^r880542]
+**Fourier ptychography** is a computational imaging technique based on optical microscopy that consists in the synthesis of a wider [[microscopy/optics/numerical-aperture|numerical aperture]] from a set of full-field images acquired at various coherent illumination angles,[^rc3d851][^r880542]
 resulting in increased resolution compared to a conventional microscope.
 
 Each image is acquired under the illumination of a coherent light source at various angles of incidence (typically from an array of LEDs); the acquired image set is then combined using an iterative phase retrieval algorithm into a final high-resolution image that can contain up to a billion pixels (a gigapixel) with diffraction-limited resolution, resulting in a high space-bandwidth product.
@@ -17,11 +17,11 @@ The image reconstruction algorithms are based on iterative phase retrieval,[^r83
 
 Fourier ptychography can be easily implemented on a conventional optical microscope by replacing the illumination source by an array of LED and improve the optical resolution by a factor 2 (with only bright-field illumination) or more (when including dark-field images to the reconstruction.)
 
-A major advantage of Fourier ptychography is the ability to use a microscope objective with a lower [[microscopy/numerical-aperture|numerical aperture]] without sacrificing the resolution. The use of a lower numerical aperture allows for larger field of view, larger depth of focus, and larger working distance. Moreover, it enables effective numerical aperture larger than 1 without resorting to oil immersion.[^r50e9f7]
+A major advantage of Fourier ptychography is the ability to use a microscope objective with a lower [[microscopy/optics/numerical-aperture|numerical aperture]] without sacrificing the resolution. The use of a lower numerical aperture allows for larger field of view, larger depth of focus, and larger working distance. Moreover, it enables effective numerical aperture larger than 1 without resorting to oil immersion.[^r50e9f7]
 
 ## Relation to ptychography
 
-Contrary to Fourier ptychography, (conventional) ptychography swaps the role of the focus element, from an [[microscopy/objective-optics|objective]] to become a condenser, and relies on the acquisition of diffractograms with illumination position diversity. However, the two techniques are both based on the determination of the angular spectrum of the object through a phase retrieval procedure,[^rba3367] and inherently reconstruct the same information.
+Contrary to Fourier ptychography, (conventional) ptychography swaps the role of the focus element, from an [[microscopy/optics/objective-optics|objective]] to become a condenser, and relies on the acquisition of diffractograms with illumination position diversity. However, the two techniques are both based on the determination of the angular spectrum of the object through a phase retrieval procedure,[^rba3367] and inherently reconstruct the same information.
 Therefore, Fourier ptychography and conventional ptychography provides a bridge between coherent diffraction imaging and full-field microscopy.
 
 [^rc3d851]: Wide-field, high-resolution Fourier ptychographic microscopy. Nature Photonics (2013). doi:10.1038/nphoton.2013.187.

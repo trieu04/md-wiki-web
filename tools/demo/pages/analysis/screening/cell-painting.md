@@ -1,6 +1,6 @@
 # Cell painting
 
-The **cell painting** assay[^r6e88f9] is a [[analysis/high-content-screening|high-content]], high-throughput imaging technique used to capture a wide array of cellular phenotypes in response to diverse perturbations.[^rf7e0aa] These phenotypes, often termed "morphological profiles", can be used to understand various biological phenomena, including cellular responses to genetic changes, drug treatments, and other environmental changes.[^re1f9a9] This has been adopted by many pharmaceutical companies in profiling compounds, including Recursion Pharmaceuticals,[^r429847] Bayer,[^r4193f6] and AstraZeneca[^re101d7]
+The **cell painting** assay[^r6e88f9] is a [[analysis/screening/high-content-screening|high-content]], high-throughput imaging technique used to capture a wide array of cellular phenotypes in response to diverse perturbations.[^rf7e0aa] These phenotypes, often termed "morphological profiles", can be used to understand various biological phenomena, including cellular responses to genetic changes, drug treatments, and other environmental changes.[^re1f9a9] This has been adopted by many pharmaceutical companies in profiling compounds, including Recursion Pharmaceuticals,[^r429847] Bayer,[^r4193f6] and AstraZeneca[^re101d7]
 
 ## Methodology
 

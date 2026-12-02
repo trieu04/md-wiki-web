@@ -193,7 +193,7 @@ Roles are cumulative: `reader < contributor < reviewer < publisher < owner`. Age
 | GET | `/auth/session` | any | | `{ user: MeDto \| null, csrfToken \| null }` | |
 | POST | `/auth/login` | none | `{ email, password }` | `{ user: MeDto, csrfToken }` + cookie | `INVALID_CREDENTIALS` (401, same for unknown email), `RATE_LIMITED`, `ACCOUNT_DISABLED` |
 | POST | `/auth/logout` | session | | `204` | |
-| GET | `/wiki/tree` | read | `?topic=` | `{ topics: { id, name, pageCount, pages: PageSummaryDto[] }[] }` | |
+| GET | `/wiki/tree` | read | `?topic=` | `{ topics: { id, name, pageCount, pages: PageSummaryDto[] }[], root: TreeFolderDto }` | |
 | GET | `/wiki/pages/{path}` | read | path URL-encoded | `PageDto` | `NOT_FOUND`, `INVALID_PATH` |
 | GET | `/wiki/pages/{path}/history` | read | cursor | `Page<VersionDto>` | |
 | GET | `/wiki/pages/{path}/versions/{label}` | read | | `PageDto` for that snapshot | |
@@ -235,7 +235,7 @@ interface SearchHitDto { path: string; pageTitle: string; anchor: string; sectio
 **Search rules**: section-level `tsvector` (`english` config, title weight A, text weight B); relevance = `ts_rank_cd`. `sort=trust` orders by label rank (`checked, reviewed, not_reviewed, recheck, error`) then relevance; `sort=recent` by `updatedAt desc`. The label filter excludes labels not selected **except `recheck` hits, which are always returned** (ux.md › Search). Label never enters `relevance`. Snippet: `ts_headline` with `StartSel/StopSel` sentinels split into `before/hit/after` server-side (no HTML from the server).
 
 **Read DTOs not spelled out above [D-41]** (Phase 1 values; later phases fill the nullable fields):
-- `PageSummaryDto = { path, title, pageLabel: { label, spread }, updatedAt }`. `/wiki/tree?topic=<id>` returns only that topic (unknown id → empty `topics`); topics and pages sorted by name/title, then path.
+- `PageSummaryDto = { path, title, pageLabel: { label, spread }, updatedAt }`. `/wiki/tree?topic=<id>` returns only that topic (unknown id → empty `topics`); topics and pages sorted by name/title, then path. `root` (D-259) is the same page set as the folder tree it is stored in: `TreeFolderDto = { name, path, pageCount, folders: TreeFolderDto[], pages: PageSummaryDto[] }`, the root has `name = path = ''`; folder names as stored (no display names, no title-casing); files at the root stay in `root.pages` (not in a `general` folder); sub-folders before files, both by name (numeric-aware, then code point) — files by file name, not title; `pageCount` = pages anywhere below; folders exist only through pages (no empty folders). With `?topic=` it holds only that topic's pages (unknown id → an empty root). Pure rule `buildFolderTree` in `domain/folder-tree.ts`.
 - `VersionDto = { versionLabel, sha256, capturedAt }` from `Snapshot` rows, newest first. `/versions/{label}` for an unknown label → `404 NOT_FOUND`; its `PageDto` uses that snapshot's content, sections and labels as computed for those section hashes.
 - `RecentChangeDto = { path, pageTitle, versionLabel, at, changedOutsideReview }` — one item per captured snapshot, newest first; `scope=mine` returns an empty page before Phase 9.
 - `PageDto.maintainers = []` and `usedByTeams = null` until the phases that introduce them.

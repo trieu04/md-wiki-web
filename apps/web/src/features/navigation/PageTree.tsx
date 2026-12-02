@@ -1,14 +1,15 @@
 import { Link } from '@tanstack/react-router';
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { controlState } from '../../ui/FormField';
 import { TrustIcon } from '../../ui/TrustIcon';
 import {
   filterPageTree,
+  pageTreeAncestorIds,
   pageTreeAncestors,
   pageTreeContainerIds,
   pageTreeKey,
   pageTreeRows,
-  type PageTreeContainer,
+  type PageTreeNode,
   type PageTreeRow,
 } from './model';
 
@@ -48,36 +49,72 @@ function Chevron({ open }: { open: boolean }) {
 }
 
 /**
- * The whole wiki as a keyboard-navigable tree (WAI-ARIA tree view, roving focus): topics and
+ * The whole wiki as a keyboard-navigable tree (WAI-ARIA tree view, roving focus): its stored
  * folders expand and collapse, the current page is highlighted and its branch starts open,
  * the filter box narrows to matching pages and opens every branch that has a match.
+ *
+ * With `onSelect` (Graph screen, D-257) rows select instead of navigating: a click, Enter or
+ * Space selects the row (`aria-selected`) and toggles a topic or folder; a selection made
+ * elsewhere (`selectedId`, e.g. a click in the graph) opens its branch and scrolls it into view.
  */
 export function PageTree({
-  topics,
-  currentPath,
+  nodes,
+  currentPath = '',
+  selectedId = null,
+  onSelect,
 }: {
-  topics: readonly PageTreeContainer[];
-  currentPath: string;
+  nodes: readonly PageTreeNode[];
+  currentPath?: string;
+  selectedId?: string | null;
+  onSelect?: (node: PageTreeNode) => void;
 }) {
   const filterId = useId();
   const [query, setQuery] = useState('');
-  const [expanded, setExpanded] = useState(() => new Set(pageTreeAncestors(topics, currentPath)));
+  const [expanded, setExpanded] = useState(
+    () =>
+      new Set([
+        ...pageTreeAncestors(nodes, currentPath),
+        ...(selectedId ? pageTreeAncestorIds(nodes, selectedId) : []),
+      ]),
+  );
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const refs = useRef(new Map<string, HTMLElement>());
   const filtering = query.trim() !== '';
-  const shown = useMemo(() => filterPageTree(topics, query), [topics, query]);
+  const shown = useMemo(() => filterPageTree(nodes, query), [nodes, query]);
   const rows = useMemo(
     () =>
       pageTreeRows(shown, filtering ? new Set(pageTreeContainerIds(shown)) : expanded, currentPath),
     [shown, filtering, expanded, currentPath],
   );
-  const total = topics.reduce((sum, topic) => sum + topic.pageCount, 0);
-  const matches = shown.reduce((sum, topic) => sum + topic.pageCount, 0);
+  const count = (list: readonly PageTreeNode[]) =>
+    list.reduce((sum, node) => sum + (node.kind === 'page' ? 1 : node.pageCount), 0);
+  const total = count(nodes);
+  const matches = count(shown);
   // Roving tab stop: the focused row, else the current page, else the first row.
   const tabStop =
     rows.find((row) => row.node.id === focusedId)?.node.id ??
-    rows.find((row) => row.current)?.node.id ??
+    rows.find((row) => row.current || row.node.id === selectedId)?.node.id ??
     rows[0]?.node.id;
+
+  // Reveal a selection made outside the tree (its branch opens; the row scrolls into view).
+  useEffect(() => {
+    if (!selectedId) return;
+    const above = pageTreeAncestorIds(nodes, selectedId);
+    setExpanded((current) =>
+      above.every((id) => current.has(id)) ? current : new Set([...current, ...above]),
+    );
+  }, [nodes, selectedId]);
+  // Scroll once per new selection, after its branch has rendered.
+  const reveal = useRef(selectedId);
+  useEffect(() => {
+    reveal.current = selectedId;
+  }, [selectedId]);
+  useEffect(() => {
+    const element = reveal.current ? refs.current.get(reveal.current) : undefined;
+    if (!element) return;
+    reveal.current = null;
+    element.scrollIntoView({ block: 'nearest' });
+  }, [rows, selectedId]);
 
   const toggle = (id: string, open: boolean) => {
     setExpanded((current) => {
@@ -93,6 +130,13 @@ export function PageTree({
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!tabStop) return;
+    const row = rows.find(({ node }) => node.id === (focusedId ?? tabStop));
+    if (onSelect && row && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      onSelect(row.node);
+      if (row.node.kind !== 'page' && !filtering) toggle(row.node.id, !row.expanded);
+      return;
+    }
     const action = pageTreeKey(rows, focusedId ?? tabStop, event.key);
     if (!action) return;
     if (action.type === 'open') return; // the focused link follows itself
@@ -117,12 +161,35 @@ export function PageTree({
         setFocusedId(node.id);
       },
     } as const;
+    const selected = node.id === selectedId;
+    if (node.kind === 'page' && onSelect)
+      return (
+        <div
+          key={node.id}
+          {...common}
+          aria-label={node.ariaLabel}
+          title={node.path}
+          aria-selected={selected}
+          onClick={() => {
+            setFocusedId(node.id);
+            onSelect(node);
+          }}
+          className={`${rowBase} cursor-pointer border-l-2 border-transparent font-nav select-none aria-selected:border-accent aria-selected:bg-muted-toc aria-selected:font-semibold`}
+        >
+          <Guides level={level} />
+          <span className="flex min-w-0 items-center gap-8px py-5px pl-6px">
+            <TrustIcon label={node.label} size={12} />
+            <span className="min-w-0">{node.name}</span>
+          </span>
+        </div>
+      );
     if (node.kind === 'page')
       return (
         <Link
           key={node.id}
           {...common}
           to={node.href}
+          title={node.path}
           aria-label={node.ariaLabel}
           aria-current={row.current ? 'page' : undefined}
           aria-selected={row.current || undefined}
@@ -141,12 +208,15 @@ export function PageTree({
         key={node.id}
         {...common}
         aria-expanded={open}
+        aria-selected={onSelect ? selected : undefined}
         aria-label={`${node.name}, ${String(node.pageCount)} ${node.pageCount === 1 ? 'page' : 'pages'}`}
         onClick={() => {
           setFocusedId(node.id);
+          onSelect?.(node);
           if (!filtering) toggle(node.id, !open);
         }}
-        className={`${rowBase} cursor-pointer border-l-2 border-transparent select-none ${node.kind === 'topic' ? 'font-semibold' : 'font-nav'}`}
+        title={`${node.path}/`}
+        className={`${rowBase} cursor-pointer border-l-2 border-transparent select-none aria-selected:border-accent aria-selected:bg-muted-toc ${level === 1 ? 'font-semibold' : 'font-nav'}`}
       >
         <Guides level={level} />
         <span className="flex min-w-0 grow items-center gap-6px py-5px pl-4px">
@@ -196,6 +266,7 @@ export function PageTree({
         <div
           role="tree"
           aria-label="Wiki pages"
+          aria-multiselectable={onSelect ? false : undefined}
           onKeyDown={onKeyDown}
           className="flex flex-col gap-2px"
         >

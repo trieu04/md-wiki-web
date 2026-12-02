@@ -12,7 +12,7 @@ The dyes bind to the minor groove of double-stranded DNA with a preference for s
 
 ## Applications
 
-A concentration of 0.1–12 μg/ml is commonly used to stain DNA in bacteria or eukaryote cells. Cells are stained for 1-30 min at room temperature or 37 °C and then washed to remove unbound dye. A green fluorescence of unbound Hoechst dye may be observed on samples which are stained with too much dye or which are washed partially.[^r849090] Hoechst dyes are often used as substitutes for another nucleic acid stain called [[stains/dapi|DAPI]].
+A concentration of 0.1–12 μg/ml is commonly used to stain DNA in bacteria or eukaryote cells. Cells are stained for 1-30 min at room temperature or 37 °C and then washed to remove unbound dye. A green fluorescence of unbound Hoechst dye may be observed on samples which are stained with too much dye or which are washed partially.[^r849090] Hoechst dyes are often used as substitutes for another nucleic acid stain called [[stains/fluorescent/dapi|DAPI]].
 
 Key differences between Hoechst dyes and DAPI are:
 

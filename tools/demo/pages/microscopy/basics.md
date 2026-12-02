@@ -4,4 +4,4 @@ A bright-field microscope sends visible light through a sample and forms an imag
 
 Keep the slide centered when changing objectives. Magnification increases image size, but does not by itself reveal additional detail.
 
-See also [[microscopy/numerical-aperture|numerical aperture]] and [[microscopy/objective-optics|objective (optics)]] for how the objective limits resolution, and [[microscopy/sample-preparation|sample preparation]] before you start.
+See also [[microscopy/optics/numerical-aperture|numerical aperture]] and [[microscopy/optics/objective-optics|objective (optics)]] for how the objective limits resolution, and [[microscopy/sample-preparation|sample preparation]] before you start.

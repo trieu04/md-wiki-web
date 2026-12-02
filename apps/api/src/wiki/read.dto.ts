@@ -179,8 +179,24 @@ export class TreeTopicDto extends TopicDto {
   @ApiProperty({ type: 'integer' }) pageCount!: number;
   @ApiProperty({ type: [PageSummaryDto] }) pages!: PageSummaryDto[];
 }
+/** A stored folder (D-259): its own name, its path from the wiki root, sub-folders then files. */
+export class TreeFolderDto {
+  @ApiProperty({ type: String, description: "Folder name as stored; '' for the wiki root" })
+  name!: string;
+  @ApiProperty({ type: String, description: "Path from the wiki root; '' for the root" })
+  path!: string;
+  @ApiProperty({ type: 'integer', description: 'Pages anywhere below this folder' })
+  pageCount!: number;
+  @ApiProperty({ type: () => [TreeFolderDto] }) folders!: TreeFolderDto[];
+  @ApiProperty({ type: [PageSummaryDto] }) pages!: PageSummaryDto[];
+}
 export class TreeDto {
   @ApiProperty({ type: [TreeTopicDto] }) topics!: TreeTopicDto[];
+  @ApiProperty({
+    type: TreeFolderDto,
+    description: 'The same pages as stored: the folder tree of Markdown files (D-259)',
+  })
+  root!: TreeFolderDto;
 }
 export class ContextDto {
   @ApiProperty({ type: String }) path!: string;

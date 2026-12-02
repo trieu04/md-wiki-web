@@ -9393,6 +9393,42 @@
           "pages"
         ]
       },
+      "TreeFolderDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Folder name as stored; '' for the wiki root"
+          },
+          "path": {
+            "type": "string",
+            "description": "Path from the wiki root; '' for the root"
+          },
+          "pageCount": {
+            "type": "integer",
+            "description": "Pages anywhere below this folder"
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TreeFolderDto"
+            }
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PageSummaryDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "pageCount",
+          "folders",
+          "pages"
+        ]
+      },
       "TreeDto": {
         "type": "object",
         "properties": {
@@ -9401,10 +9437,19 @@
             "items": {
               "$ref": "#/components/schemas/TreeTopicDto"
             }
+          },
+          "root": {
+            "description": "The same pages as stored: the folder tree of Markdown files (D-259)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TreeFolderDto"
+              }
+            ]
           }
         },
         "required": [
-          "topics"
+          "topics",
+          "root"
         ]
       },
       "TopicDto": {

@@ -24,7 +24,7 @@ DAPI can be used for fixed cell staining. The concentration of DAPI needed for l
 
 ## Alternatives
 
-The [[stains/hoechst-stain|Hoechst stains]] are similar to DAPI in that they are also blue-fluorescent DNA stains which are compatible with both live- and fixed-cell applications, as well as visible using the same equipment filter settings as for DAPI.
+The [[stains/fluorescent/hoechst-stain|Hoechst stains]] are similar to DAPI in that they are also blue-fluorescent DNA stains which are compatible with both live- and fixed-cell applications, as well as visible using the same equipment filter settings as for DAPI.
 
 [^r19c04b]: DAPI: a DNA-specific fluorescent probe. Biotech. Histochem. (1995). doi:10.3109/10520299509108199.
 

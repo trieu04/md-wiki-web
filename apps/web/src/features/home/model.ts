@@ -21,7 +21,7 @@ const spreadWords = [
   ['not_reviewed', 'initial'],
 ] as const satisfies readonly (readonly [Label, string])[];
 
-export function homeTreeModel(tree: Tree) {
+export function homeTreeModel(tree: Pick<Tree, 'topics'>) {
   const spread = { checked: 0, reviewed: 0, recheck: 0, error: 0, not_reviewed: 0 };
   const pageLabels = new Map<string, Label>();
   const topics = tree.topics.map(({ id, name, pageCount, pages }) => {

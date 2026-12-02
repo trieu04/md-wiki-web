@@ -3778,7 +3778,19 @@ export interface components {
             version?: number;
         };
         TreeDto: {
+            /** @description The same pages as stored: the folder tree of Markdown files (D-259) */
+            root: components["schemas"]["TreeFolderDto"];
             topics: components["schemas"]["TreeTopicDto"][];
+        };
+        TreeFolderDto: {
+            folders: components["schemas"]["TreeFolderDto"][];
+            /** @description Folder name as stored; '' for the wiki root */
+            name: string;
+            /** @description Pages anywhere below this folder */
+            pageCount: number;
+            pages: components["schemas"]["PageSummaryDto"][];
+            /** @description Path from the wiki root; '' for the root */
+            path: string;
         };
         TreeTopicDto: {
             id: string;

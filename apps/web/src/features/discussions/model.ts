@@ -291,7 +291,7 @@ export function sectionOptions(sections: readonly { anchor: string; title: strin
 
 /** Page choices of the compose form from the topic tree, grouped by topic. */
 export function pageOptions(
-  tree: components['schemas']['TreeDto'] | undefined,
+  tree: Pick<components['schemas']['TreeDto'], 'topics'> | undefined,
   current: string | null,
 ) {
   const groups = (tree?.topics ?? []).map(({ id, name, pages }) => ({

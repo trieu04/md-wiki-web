@@ -1,6 +1,6 @@
 # Rhodamine B
 
-**Rhodamine B** is a chemical compound and a dye. It is often used as a tracer dye within water to determine the rate and direction of flow and transport. [[stains/rhodamine|Rhodamine]] dyes fluoresce and can thus be detected easily and inexpensively with fluorometers.
+**Rhodamine B** is a chemical compound and a dye. It is often used as a tracer dye within water to determine the rate and direction of flow and transport. [[stains/fluorescent/rhodamine|Rhodamine]] dyes fluoresce and can thus be detected easily and inexpensively with fluorometers.
 
 Rhodamine B is used in biology as a staining fluorescent dye, sometimes in combination with auramine O, as the auramine-rhodamine stain to demonstrate acid-fast organisms, notably *Mycobacterium*. Rhodamine dyes are also used extensively in biotechnology applications such as fluorescence microscopy, flow cytometry, fluorescence correlation spectroscopy and ELISA.(2020).
 

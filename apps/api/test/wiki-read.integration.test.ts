@@ -248,8 +248,47 @@ it('sorts the tree, filters topics exactly, and aggregates current labels includ
     spread: { checked: 0, reviewed: 0, not_reviewed: 0, recheck: 0, error: 0 },
   });
   expect(body<TreeDto>(await get('/wiki/tree?topic=lab-notes').expect(200)).topics).toEqual([lab]);
-  expect(body<TreeDto>(await get('/wiki/tree?topic=unknown').expect(200))).toEqual({ topics: [] });
-  expect(body<TreeDto>(await get('/wiki/tree?topic=%00').expect(200))).toEqual({ topics: [] });
+  const empty = { name: '', path: '', pageCount: 0, folders: [], pages: [] };
+  expect(body<TreeDto>(await get('/wiki/tree?topic=unknown').expect(200))).toEqual({
+    topics: [],
+    root: empty,
+  });
+  expect(body<TreeDto>(await get('/wiki/tree?topic=%00').expect(200))).toEqual({
+    topics: [],
+    root: empty,
+  });
+});
+
+it('returns the same pages as the stored folder tree (D-259)', async () => {
+  const { topics, root } = body<TreeDto>(await get('/wiki/tree').expect(200));
+  const all = topics.flatMap(({ pages }) => pages);
+  expect(root.pageCount).toBe(all.length);
+  // Files at the root stay at the root (not in a "General" topic), named as stored.
+  expect(root.pages.map(({ path }) => path).sort()).toEqual(
+    all
+      .map(({ path }) => path)
+      .filter((path) => !path.includes('/'))
+      .sort(),
+  );
+  expect(root.folders.map(({ name }) => name)).toEqual(
+    [...new Set(all.flatMap(({ path }) => (path.includes('/') ? [path.split('/')[0]] : [])))].sort(
+      (a, b) => (a ?? '').localeCompare(b ?? '', 'en', { numeric: true }),
+    ),
+  );
+  const flatten = (folder: TreeDto['root']): string[] => [
+    ...folder.folders.flatMap(flatten),
+    ...folder.pages.map(({ path }) => {
+      expect(path.slice(0, path.lastIndexOf('/') + 1)).toBe(folder.path ? `${folder.path}/` : '');
+      return path;
+    }),
+  ];
+  expect(flatten(root).sort()).toEqual(all.map(({ path }) => path).sort());
+  // Each page carries the same summary (label, title) as in the topic list.
+  const lab = root.folders.find(({ name }) => name === 'lab-notes');
+  expect(lab?.pages[0]).toEqual(all.find(({ path }) => path === lab?.pages[0]?.path));
+  const only = body<TreeDto>(await get('/wiki/tree?topic=lab-notes').expect(200)).root;
+  expect(only.folders.map(({ name }) => name)).toEqual(['lab-notes']);
+  expect(only.pages).toEqual([]);
 });
 
 it('serves indexed current and historical bytes, strips status, and keeps the document section order', async () => {

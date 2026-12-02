@@ -98,7 +98,7 @@ function WikiTree({ page }: { page: PageDto }) {
     );
   if (!topics.length)
     return <Card title="Wiki pages" header state={{ type: 'empty', message: 'No pages yet.' }} />;
-  return <PageTree key={page.path} topics={topics} currentPath={page.path} />;
+  return <PageTree key={page.path} nodes={topics} currentPath={page.path} />;
 }
 
 function sectionTarget(anchor: string) {

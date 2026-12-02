@@ -11,7 +11,7 @@ CellProfiler can read and analyze most common microscopy image formats.[^r245d96
 
 A wide variety of measurements can be generated for each identified cell or subcellular compartment, including morphology, intensity, and texture among others. These measurements are accessible by using built-in viewing and plotting data tools, exporting in a comma-delimited spreadsheet format,[^r782b55] or importing into a MySQL or SQLite database.[^r47f245]
 
-CellProfiler interfaces with the high-performance scientific libraries NumPy and SciPy for many mathematical operations, the Open Microscopy Environment[^r81f7b9] Consortium’s Bio-Formats library for reading more than 100 image file formats, ImageJ for use of plugins and macros, and ilastik for pixel-based classification.[^r67c165] While designed and optimized for large numbers of two-dimensional images (the most common high-content screening image format), CellProfiler supports analysis of small-scale experiments and [[microscopy/time-lapse-microscopy|time-lapse]] movies.[^r5a2639]
+CellProfiler interfaces with the high-performance scientific libraries NumPy and SciPy for many mathematical operations, the Open Microscopy Environment[^r81f7b9] Consortium’s Bio-Formats library for reading more than 100 image file formats, ImageJ for use of plugins and macros, and ilastik for pixel-based classification.[^r67c165] While designed and optimized for large numbers of two-dimensional images (the most common high-content screening image format), CellProfiler supports analysis of small-scale experiments and [[microscopy/techniques/time-lapse-microscopy|time-lapse]] movies.[^r5a2639]
 
 ## History
 

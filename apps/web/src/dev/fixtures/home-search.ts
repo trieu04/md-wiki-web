@@ -1,4 +1,4 @@
-import { LABEL_ORDER, matchesLabelSelection, pageLabel } from '@md-wiki/domain';
+import { LABEL_ORDER, buildFolderTree, matchesLabelSelection, pageLabel } from '@md-wiki/domain';
 import type { Label } from '@md-wiki/domain';
 import type { Recent, Tree } from '../../features/home/model';
 import type { SearchResponse } from '../../features/search/model';
@@ -59,22 +59,27 @@ const topicIds = [
   'protocols',
 ];
 const topicPages = [[1, 2, 3], [0], [5], [], [4]];
-export const visualTree: Tree = {
-  topics: frameSamples.Main.topics.map(({ name, n }, index) => {
-    const id = itemAt(topicIds, index);
-    const pages = itemAt(topicPages, index).map((pageIndex) => {
-      const { path, pageTitle: title, at: updatedAt } = itemAt(visualRecent.items, pageIndex);
-      return { path, title, updatedAt, pageLabel: sectionSpread([itemAt(labels, pageIndex)]) };
-    });
-    const extras = Array.from({ length: n - pages.length }, (_, index) => ({
-      path: `${id}/sample-${String(index + 1)}.md`,
-      title: `Sample ${String(index + 1)}`,
-      updatedAt: visualNow,
-      pageLabel: sectionSpread(undisplayed.splice(0, 8 + Number(largerPages-- > 0))),
-    }));
-    return { id, name, pageCount: n, pages: [...pages, ...extras] };
-  }),
-};
+// Sample pages sit in sub-folders of their topic folder, as stored (D-259).
+const sampleFolders = ['basics', 'basics/advanced', 'methods'];
+const visualTopics: Tree['topics'] = frameSamples.Main.topics.map(({ name, n }, index) => {
+  const id = itemAt(topicIds, index);
+  const pages = itemAt(topicPages, index).map((pageIndex) => {
+    const { path, pageTitle: title, at: updatedAt } = itemAt(visualRecent.items, pageIndex);
+    return { path, title, updatedAt, pageLabel: sectionSpread([itemAt(labels, pageIndex)]) };
+  });
+  const extras = Array.from({ length: n - pages.length }, (_, index) => ({
+    path: `${id}/${itemAt(sampleFolders, index % sampleFolders.length)}/sample-${String(index + 1)}.md`,
+    title: `Sample ${String(index + 1)}`,
+    updatedAt: visualNow,
+    pageLabel: sectionSpread(undisplayed.splice(0, 8 + Number(largerPages-- > 0))),
+  }));
+  return { id, name, pageCount: n, pages: [...pages, ...extras] };
+});
+/** A `/wiki/tree` response for these topics: the topic lists and their folder tree (D-259). */
+export function treeOf(topics: Tree['topics']): Tree {
+  return { topics, root: buildFolderTree(topics.flatMap(({ pages }) => pages)) };
+}
+export const visualTree: Tree = treeOf(visualTopics);
 
 export function visualSearch(params: URLSearchParams): SearchResponse {
   const { facets, items, total, pageCount } = frameSamples.Search;

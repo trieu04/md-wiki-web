@@ -1,3 +1,4 @@
+import { buildFolderTree } from '@md-wiki/domain';
 import { describe, expect, it } from 'vitest';
 import { visualHistory, visualPage, visualPageTopic } from '../src/dev/fixtures/reading';
 import type { PageDto } from '../src/features/markdown/model';
@@ -60,20 +61,21 @@ describe('reading view models', () => {
     expect(header.spread?.caption).toBe('2 under re-check');
   });
 
-  it('keeps API topic order, labels and exact current paths in the page tree; encodes nested wiki URLs', () => {
+  it('keeps labels and exact current paths in the stored folder tree; encodes nested wiki URLs', () => {
     const path = 'Lab/日本 語 #%?.md';
     const page = { ...visualPage, path };
     const [first, ...rest] = visualPageTopic.pages;
     if (!first) throw new Error('Missing first sibling');
-    const wrongTopic = { ...visualPageTopic, id: 'other', pages: [] };
-    const topics = buildPageTree({
-      topics: [wrongTopic, { ...visualPageTopic, pages: [{ ...first, path }, ...rest] }],
-    });
+    const topics = buildPageTree({ root: buildFolderTree([{ ...first, path }, ...rest]) });
     const rows = pageTreeRows(topics, new Set(pageTreeAncestors(topics, path)), path);
+    // The folder `Lab` keeps its stored name and opens at the current page.
+    expect(rows[0]?.node).toMatchObject({ kind: 'folder', name: 'Lab', path: 'Lab' });
     const pages = rows.flatMap(({ node, current }) =>
       node.kind === 'page' ? [{ ...node, current }] : [],
     );
-    expect(pages.map(({ name }) => name)).toEqual(visualPageTopic.pages.map(({ title }) => title));
+    expect(pages.map(({ name }) => name).sort()).toEqual(
+      visualPageTopic.pages.map(({ title }) => title).sort(),
+    );
     expect(pages[0]).toMatchObject({
       href: '/wiki/Lab/%E6%97%A5%E6%9C%AC%20%E8%AA%9E%20%23%25%3F.md',
       label: 'recheck',

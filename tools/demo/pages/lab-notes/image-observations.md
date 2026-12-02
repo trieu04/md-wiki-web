@@ -4,4 +4,4 @@ Record the objective, illumination setting, and a concise description of visible
 
 Separate direct observations from interpretations. A second observer can then compare notes without confusing what was seen with what was inferred.
 
-For fluorescent samples, record the stain and filter set as well (for example [[stains/dapi|DAPI]] or [[stains/hoechst-stain|Hoechst]] for nuclei).
+For fluorescent samples, record the stain and filter set as well (for example [[stains/fluorescent/dapi|DAPI]] or [[stains/fluorescent/hoechst-stain|Hoechst]] for nuclei).

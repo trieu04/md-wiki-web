@@ -14,7 +14,7 @@ A typical microscope has three or four objective lenses with different magnifica
 
 ### Numerical aperture
 
-[[microscopy/numerical-aperture|Numerical aperture]] for microscope lenses typically ranges from 0.10 to 1.25, corresponding to focal lengths of about 40 mm to 2 mm, respectively.
+[[microscopy/optics/numerical-aperture|Numerical aperture]] for microscope lenses typically ranges from 0.10 to 1.25, corresponding to focal lengths of about 40 mm to 2 mm, respectively.
 
 ### Mechanical tube length
 

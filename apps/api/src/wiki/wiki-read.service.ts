@@ -1,5 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { pageLabel, pageTitle, parseStatusBlock, type LabelDto } from '@md-wiki/domain';
+import {
+  buildFolderTree,
+  pageLabel,
+  pageTitle,
+  parseStatusBlock,
+  type LabelDto,
+} from '@md-wiki/domain';
 import { Prisma } from '@prisma/client';
 import { AppError } from '../common/app-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -62,7 +68,7 @@ export class WikiReadService {
   ) {}
 
   async tree(topic?: string): Promise<Wire<TreeDto>> {
-    if (topic?.includes('\0')) return { topics: [] };
+    if (topic?.includes('\0')) return { topics: [], root: buildFolderTree([]) };
     const [pages, sections] = await this.db.$transaction(
       [
         this.db.page.findMany(topic === undefined ? undefined : { where: { topic } }),
@@ -83,6 +89,7 @@ export class WikiReadService {
       byPath.set(section.path, labels);
     }
     const topics = new Map<string, Wire<TreeTopicDto>>();
+    const summaries: Wire<TreeTopicDto>['pages'] = [];
     for (const { path, title, topic: id, updatedAt } of pages) {
       const entry = topics.get(id) ?? {
         id,
@@ -90,12 +97,14 @@ export class WikiReadService {
         pages: [],
         pageCount: 0,
       };
-      entry.pages.push({
+      const summary = {
         path,
         title,
         updatedAt: updatedAt.toISOString(),
         pageLabel: pageLabel(byPath.get(path) ?? []),
-      });
+      };
+      entry.pages.push(summary);
+      summaries.push(summary);
       topics.set(id, entry);
     }
     for (const topic of topics.values()) {
@@ -104,7 +113,8 @@ export class WikiReadService {
       );
       topic.pageCount = topic.pages.length;
     }
-    return { topics: [...topics.values()].sort(byName) };
+    // D-259: the same pages as the folder tree they are stored in.
+    return { topics: [...topics.values()].sort(byName), root: buildFolderTree(summaries) };
   }
 
   async page(input: unknown, label?: string): Promise<Wire<PageDto>> {

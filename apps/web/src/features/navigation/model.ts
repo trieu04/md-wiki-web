@@ -1,5 +1,5 @@
 import type { components } from '@md-wiki/contracts';
-import { labelMeta, topicName, type Label } from '@md-wiki/domain';
+import { labelMeta, type Label } from '@md-wiki/domain';
 
 export function wikiPageHref(path: string, anchor?: string): string {
   const pathname = path.split('/').map(encodeURIComponent).join('/');
@@ -20,15 +20,19 @@ export function browseHref(tree?: { topics: readonly { pages: readonly { path: s
   return path ? wikiPageHref(path) : undefined;
 }
 
-/* ---------- Wiki page tree (page navigation, D-255) ---------- */
+/* ---------- Wiki page tree (page navigation, D-255; stored folders, D-259) ---------- */
 
 type TreeDto = components['schemas']['TreeDto'];
+type TreeFolderDto = components['schemas']['TreeFolderDto'];
 
 export type PageTreeContainer = {
-  kind: 'topic' | 'folder';
+  kind: 'folder';
   id: string;
+  /** The folder name as stored. */
   name: string;
-  /** Pages anywhere below this topic or folder. */
+  /** Path from the wiki root. */
+  path: string;
+  /** Pages anywhere below this folder. */
   pageCount: number;
   children: PageTreeNode[];
 };
@@ -37,74 +41,48 @@ export type PageTreePage = {
   id: string;
   name: string;
   path: string;
+  /** The stored file name (`basics.md`). */
+  fileName: string;
   href: string;
   label: Label;
   ariaLabel: string;
 };
 export type PageTreeNode = PageTreeContainer | PageTreePage;
 
-const humanize = (segment: string) => topicName(segment, new Map());
 const countPages = (nodes: readonly PageTreeNode[]): number =>
   nodes.reduce((total, node) => total + (node.kind === 'page' ? 1 : node.pageCount), 0);
 
 /**
- * Topics (API order) → sub-folders (by name, before pages) → pages (API order: title, path).
- * A page's folders are the path segments between its topic and its file name.
+ * The wiki exactly as stored (D-259): the API's folder tree (`root`, sub-folders then files, by
+ * name) → rows. The root's folders and files are the top level; folders keep their stored names.
  */
-export function buildPageTree(tree: TreeDto): PageTreeContainer[] {
-  return tree.topics.map((topic) => {
-    const root: PageTreeContainer = {
-      kind: 'topic',
-      id: `topic:${topic.id}`,
-      name: topic.name,
-      pageCount: 0,
-      children: [],
-    };
-    for (const page of topic.pages) {
-      const segments = page.path.split('/');
-      const folders = segments.length > 1 ? segments.slice(1, -1) : [];
-      let parent = root;
-      let key = topic.id;
-      for (const segment of folders) {
-        key = `${key}/${segment}`;
-        const id = `folder:${key}`;
-        let folder = parent.children.find(
-          (child): child is PageTreeContainer => child.kind === 'folder' && child.id === id,
-        );
-        if (!folder) {
-          folder = { kind: 'folder', id, name: humanize(segment), pageCount: 0, children: [] };
-          parent.children.push(folder);
-        }
-        parent = folder;
-      }
-      parent.children.push({
-        kind: 'page',
-        id: `page:${page.path}`,
-        name: page.title,
-        path: page.path,
-        href: wikiPageHref(page.path),
-        label: page.pageLabel.label,
-        ariaLabel: `${page.title}: ${labelMeta[page.pageLabel.label]}`,
-      });
-    }
-    return finish(root);
-  });
-}
-
-function finish<T extends PageTreeContainer>(container: T): T {
-  const children = container.children.map((child) =>
-    child.kind === 'page' ? child : finish(child),
-  );
-  const folders = children
-    .filter((child) => child.kind === 'folder')
-    .sort((a, b) => a.name.localeCompare(b.name, 'en') || (a.id < b.id ? -1 : 1));
-  const ordered = [...folders, ...children.filter((child) => child.kind === 'page')];
-  return { ...container, children: ordered, pageCount: countPages(ordered) };
+export function buildPageTree(tree: Pick<TreeDto, 'root'>): PageTreeNode[] {
+  const folder = (dto: TreeFolderDto): PageTreeNode[] => [
+    ...dto.folders.map((child): PageTreeContainer => ({
+      kind: 'folder',
+      id: `folder:${child.path}`,
+      name: child.name,
+      path: child.path,
+      pageCount: child.pageCount,
+      children: folder(child),
+    })),
+    ...dto.pages.map((page): PageTreePage => ({
+      kind: 'page',
+      id: `page:${page.path}`,
+      name: page.title,
+      path: page.path,
+      fileName: page.path.slice(page.path.lastIndexOf('/') + 1),
+      href: wikiPageHref(page.path),
+      label: page.pageLabel.label,
+      ariaLabel: `${page.title}: ${labelMeta[page.pageLabel.label]}`,
+    })),
+  ];
+  return folder(tree.root);
 }
 
 /**
  * Keeps pages whose title or path contains `query` (case-insensitive) and their ancestors;
- * a topic or folder whose name matches keeps all its pages. Counts become match counts.
+ * a folder whose name or path matches keeps all its pages. Counts become match counts.
  */
 export function filterPageTree<T extends PageTreeNode>(nodes: readonly T[], query: string): T[] {
   const needle = query.trim().toLocaleLowerCase('en');
@@ -116,7 +94,7 @@ export function filterPageTree<T extends PageTreeNode>(nodes: readonly T[], quer
       if (matches(node.name) || matches(node.path)) out.push(node);
       continue;
     }
-    if (matches(node.name)) {
+    if (matches(node.name) || matches(node.path)) {
       out.push(node);
       continue;
     }
@@ -126,7 +104,7 @@ export function filterPageTree<T extends PageTreeNode>(nodes: readonly T[], quer
   return out;
 }
 
-/** Ids of the topic and folders that contain `path` (to open the tree at the current page). */
+/** Ids of the folders that contain `path` (to open the tree at the current page). */
 export function pageTreeAncestors(nodes: readonly PageTreeNode[], path: string): string[] {
   for (const node of nodes) {
     if (node.kind === 'page') {
@@ -148,7 +126,7 @@ export function pageTreeContainerIds(nodes: readonly PageTreeNode[]): string[] {
 
 export type PageTreeRow = {
   node: PageTreeNode;
-  /** `aria-level`, 1 for topics. */
+  /** `aria-level`, 1 for the top level. */
   level: number;
   setSize: number;
   posInSet: number;
@@ -225,4 +203,38 @@ export function pageTreeKey(
     default:
       return null;
   }
+}
+
+/* ---------- Tree ↔ graph selection (D-257) ---------- */
+
+export const pageTreePageId = (path: string) => `page:${path}`;
+
+export function findPageTreeNode(
+  nodes: readonly PageTreeNode[],
+  id: string,
+): PageTreeNode | undefined {
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    if (node.kind !== 'page') {
+      const found = findPageTreeNode(node.children, id);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
+/** Paths of every page at or below `node` (a page is its own branch). */
+export function pageTreePaths(node: PageTreeNode): string[] {
+  return node.kind === 'page' ? [node.path] : node.children.flatMap(pageTreePaths);
+}
+
+/** Ids of the folders above the node `id` (to reveal a selection). */
+export function pageTreeAncestorIds(nodes: readonly PageTreeNode[], id: string): string[] {
+  for (const node of nodes) {
+    if (node.id === id) return [];
+    if (node.kind === 'page') continue;
+    if (findPageTreeNode(node.children, id))
+      return [node.id, ...pageTreeAncestorIds(node.children, id)];
+  }
+  return [];
 }

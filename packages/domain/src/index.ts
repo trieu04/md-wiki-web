@@ -26,3 +26,4 @@ export * from './agent-review.js';
 export * from './credibility.js';
 export * from './credibility-score.js';
 export * from './links.js';
+export * from './folder-tree.js';

@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { setupWorker } from 'msw/browser';
-import { homeDescription, visualRecent, visualSearch, visualTree } from './home-search';
+import { homeDescription, visualRecent, treeOf, visualSearch, visualTree } from './home-search';
 import { visualDraft, visualSuggestions } from './contribute';
 import {
   visualProposalDiscussion,
@@ -52,9 +52,9 @@ const worker = setupWorker(
   http.get('/api/v1/wiki/tree', ({ request }) => {
     // Page (F-03) asks for its own topic; Home (F-01) asks for the whole tree.
     const topic = new URL(request.url).searchParams.get('topic');
-    if (topic === visualPageTopic.id) return HttpResponse.json({ topics: [visualPageTopic] });
+    if (topic === visualPageTopic.id) return HttpResponse.json(treeOf([visualPageTopic]));
     return HttpResponse.json(
-      topic ? { topics: visualTree.topics.filter(({ id }) => id === topic) } : visualTree,
+      topic ? treeOf(visualTree.topics.filter(({ id }) => id === topic)) : visualTree,
     );
   }),
   http.get('/api/v1/wiki/graph', ({ request }) =>

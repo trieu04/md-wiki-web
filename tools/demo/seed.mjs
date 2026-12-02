@@ -53,24 +53,24 @@ const email = (key) => `${PEOPLE[key].name.toLowerCase().replace(/\s+/g, '.')}@$
 const PLAN = [
   ['microscopy/basics.md', 'hannah', 'agent'],
   ['microscopy/sample-preparation.md', 'minh', 'agent'],
-  ['microscopy/lattice-light-sheet-microscopy.md', 'kenji', 'agent'],
-  ['microscopy/fourier-ptychography.md', 'linh', 'agent'],
-  ['microscopy/numerical-aperture.md', 'minh', 'person'],
-  ['microscopy/objective-optics.md', 'hannah', 'agent'],
-  ['microscopy/time-lapse-microscopy.md', 'priya', 'agent'],
-  ['microscopy/ultramicrotomy.md', 'daniel', 'agent'],
-  ['microscopy/stereo-microscope.md', null, 'initial'],
-  ['stains/dapi.md', 'sofia', 'agent'],
-  ['stains/hoechst-stain.md', 'sofia', 'agent'],
-  ['stains/immunocytochemistry.md', 'daniel', 'person'],
-  ['stains/trichrome-staining.md', 'daniel', 'agent'],
-  ['stains/negative-stain.md', 'kenji', 'agent'],
-  ['stains/rhodamine-b.md', 'priya', 'agent'],
-  ['stains/molecular-beacon.md', 'sofia', 'agent'],
-  ['analysis/cell-painting.md', 'priya', 'agent'],
-  ['analysis/high-content-screening.md', 'kenji', 'agent'],
+  ['microscopy/techniques/light-sheet/lattice-light-sheet-microscopy.md', 'kenji', 'agent'],
+  ['microscopy/techniques/fourier-ptychography.md', 'linh', 'agent'],
+  ['microscopy/optics/numerical-aperture.md', 'minh', 'person'],
+  ['microscopy/optics/objective-optics.md', 'hannah', 'agent'],
+  ['microscopy/techniques/time-lapse-microscopy.md', 'priya', 'agent'],
+  ['microscopy/electron/ultramicrotomy.md', 'daniel', 'agent'],
+  ['microscopy/instruments/stereo-microscope.md', null, 'initial'],
+  ['stains/fluorescent/dapi.md', 'sofia', 'agent'],
+  ['stains/fluorescent/hoechst-stain.md', 'sofia', 'agent'],
+  ['stains/histology/immunocytochemistry.md', 'daniel', 'person'],
+  ['stains/histology/trichrome-staining.md', 'daniel', 'agent'],
+  ['stains/electron/negative-stain.md', 'kenji', 'agent'],
+  ['stains/fluorescent/rhodamine-b.md', 'priya', 'agent'],
+  ['stains/fluorescent/molecular-beacon.md', 'sofia', 'agent'],
+  ['analysis/screening/cell-painting.md', 'priya', 'agent'],
+  ['analysis/screening/high-content-screening.md', 'kenji', 'agent'],
   ['analysis/colocalization.md', 'minh', 'person'],
-  ['analysis/cellprofiler.md', 'kenji', 'agent'],
+  ['analysis/software/cellprofiler.md', 'kenji', 'agent'],
   ['lab-notes/image-observations.md', null, 'initial'],
   ['about/attribution.md', 'owner', 'agent'],
 ];
@@ -532,7 +532,7 @@ async function seed(only) {
   async function agentChecks() {
     await sourceCheck(
       'agent',
-      'microscopy/fourier-ptychography.md',
+      'microscopy/techniques/fourier-ptychography.md',
       'Advantages',
       'The cited paper reports the resolution gain for one low-NA objective and sample; the section states it as a general property of the method.',
       'not_supported',
@@ -540,7 +540,7 @@ async function seed(only) {
     );
     await sourceCheck(
       'agent',
-      'stains/negative-stain.md',
+      'stains/electron/negative-stain.md',
       'Transmission electron microscopy',
       'The cited source describes uranyl acetate staining but does not give the contrast or resolution figures this section attributes to it.',
       'not_supported',
@@ -554,14 +554,14 @@ async function seed(only) {
     );
     await sourceCheck(
       'agent',
-      'analysis/cellprofiler.md',
+      'analysis/software/cellprofiler.md',
       'History',
       'The cited page could not be read (link no longer resolves); the claim could not be checked.',
       'unverifiable',
     );
     await sourceCheck(
       'agent',
-      'stains/molecular-beacon.md',
+      'stains/fluorescent/molecular-beacon.md',
       'Applications',
       'The source is behind a paywall and no excerpt was available; not checkable.',
       'unverifiable',
@@ -574,7 +574,7 @@ async function seed(only) {
     const AGENT_NOTES = {
       'microscopy/basics.md':
         'Short introductory page; the statements are general and consistent with standard bright-field practice. No sourced claims changed.',
-      'stains/dapi.md':
+      'stains/fluorescent/dapi.md':
         'Spectral and binding statements match the cited sources (Kapuscinski 1995). Toxicity section is hedged appropriately.',
       'about/attribution.md':
         'Attribution and licence notice; matches the CC BY-SA 4.0 terms of the imported articles.',
@@ -632,61 +632,61 @@ async function seed(only) {
     // ---- 2. evidence: confirmations ---------------------------------------------------------------
     await sourceCheck(
       'marco',
-      'stains/dapi.md',
+      'stains/fluorescent/dapi.md',
       'History',
       'Excitation/emission maxima and AT-binding match Kapuscinski (1995).',
     );
     await ballot(
       'lucia',
-      'stains/dapi.md',
+      'stains/fluorescent/dapi.md',
       null,
       'confirm',
       'Matches what we see on the widefield: strong nuclear signal with the DAPI filter set.',
     );
     await ballot(
       'tom',
-      'stains/dapi.md',
+      'stains/fluorescent/dapi.md',
       null,
       'confirm',
       'Correct, and the note on live-cell permeability matches our experience.',
     );
     await ballot(
       'kenji',
-      'stains/dapi.md',
+      'stains/fluorescent/dapi.md',
       null,
       'confirm',
       'Checked against the Thermo Fisher product sheet.',
     );
     await ballot(
       'lucia',
-      'stains/hoechst-stain.md',
+      'stains/fluorescent/hoechst-stain.md',
       'Applications',
       'confirm',
       'We use Hoechst 33342 for live nuclei exactly as described.',
     );
     await ballot(
       'daniel',
-      'stains/hoechst-stain.md',
+      'stains/fluorescent/hoechst-stain.md',
       'Applications',
       'confirm',
       'Agree; the cell-cycle use is standard in our flow core.',
     );
     await sourceCheck(
       'aisha',
-      'analysis/cell-painting.md',
+      'analysis/screening/cell-painting.md',
       'Methodology',
       'Six dyes and five channels as in Bray et al. 2016 (Nature Protocols).',
     );
     await ballot(
       'tom',
-      'analysis/cell-painting.md',
+      'analysis/screening/cell-painting.md',
       'Methodology',
       'confirm',
       'Matches the protocol we ran on the Opera Phenix.',
     );
     await sourceCheck(
       'linh',
-      'microscopy/lattice-light-sheet-microscopy.md',
+      'microscopy/techniques/light-sheet/lattice-light-sheet-microscopy.md',
       'Theory',
       'Bessel beam lattice description checked against Chen et al. 2014 (Science).',
     );
@@ -705,7 +705,7 @@ async function seed(only) {
       'Agree with the order: lowest power first.',
     );
     try {
-      const s = await section('microscopy/objective-optics.md', 'Magnification');
+      const s = await section('microscopy/optics/objective-optics.md', 'Magnification');
       await owner.ok('POST', '/owner-confirmations', {
         path: s.path,
         anchor: s.anchor,
@@ -721,35 +721,35 @@ async function seed(only) {
     // a) rejected by people (net < 0)
     await ballot(
       'kenji',
-      'stains/trichrome-staining.md',
+      'stains/histology/trichrome-staining.md',
       'Procedure',
       'confirm',
       'Reads fine to me.',
     );
     await ballot(
       'lucia',
-      'stains/trichrome-staining.md',
+      'stains/histology/trichrome-staining.md',
       'Procedure',
       'reject',
       'The second paragraph mixes the yellow-dye step into the red-dye step; the order is unclear and "(2021)." is a broken citation.',
     );
     await ballot(
       'tom',
-      'stains/trichrome-staining.md',
+      'stains/histology/trichrome-staining.md',
       'Procedure',
       'reject',
       'Agree with Lucia: the citations in this section are broken, so nothing here can be checked.',
     );
     // b) a report confirmed by the page author
     try {
-      const att = await report('an', 'stains/rhodamine-b.md', 'Safety and health', 'outdated', {
+      const att = await report('an', 'stains/fluorescent/rhodamine-b.md', 'Safety and health', 'outdated', {
         quote: 'Rhodamine B',
         suggestion: 'Update the regulatory status (EU and California lists) with a current source.',
         evidence: 'The cited regulatory information is more than ten years old.',
       });
       const q = await as.marco.ok('GET', '/credibility/queue?type=report&limit=50');
       const item =
-        q.items.find((i) => i.section?.path === 'stains/rhodamine-b.md') ??
+        q.items.find((i) => i.section?.path === 'stains/fluorescent/rhodamine-b.md') ??
         q.items.find((i) => i.id === att.id);
       await as.marco.ok('POST', '/credibility/decisions', {
         type: 'report',
@@ -763,7 +763,7 @@ async function seed(only) {
     }
     // c) a retracted source
     try {
-      const s = await section('microscopy/time-lapse-microscopy.md', 'Applications');
+      const s = await section('microscopy/techniques/time-lapse-microscopy.md', 'Applications');
       const ref = sectionRefs(s.pg, s.anchor).find((r) => r.startsWith('doi:'));
       if (!ref) throw new Error('no DOI in Applications');
       const inv = await owner.ok('POST', '/credibility/invalidations', {
@@ -778,7 +778,7 @@ async function seed(only) {
     // d) a discussion put on hold
     await topic(
       'tom',
-      'analysis/high-content-screening.md',
+      'analysis/screening/high-content-screening.md',
       'Software',
       'Is the vendor list still current?',
       'Several of the packages named here were renamed or discontinued. Should we keep them until someone checks?',
@@ -796,7 +796,7 @@ async function seed(only) {
     );
     // open report, not decided yet
     try {
-      await report('tom', 'stains/molecular-beacon.md', 'Synthesis', 'unclear', {
+      await report('tom', 'stains/fluorescent/molecular-beacon.md', 'Synthesis', 'unclear', {
         quote: 'quencher',
         suggestion: 'Add which quencher/fluorophore pairs are typical (e.g. FAM/BHQ1).',
       });
@@ -826,7 +826,7 @@ async function seed(only) {
     );
     await topic(
       'kenji',
-      'stains/dapi.md',
+      'stains/fluorescent/dapi.md',
       'Live cells and toxicity',
       'DAPI or Hoechst for live imaging?',
       'We need a nuclear stain for a 24 h time-lapse. Is DAPI acceptable at low concentration, or should we always use Hoechst?',
@@ -843,7 +843,7 @@ async function seed(only) {
     );
     await topic(
       'lucia',
-      'analysis/cellprofiler.md',
+      'analysis/software/cellprofiler.md',
       undefined,
       'Recommended pipeline for nuclei segmentation?',
       'Is there a shared CellProfiler pipeline for DAPI-stained nuclei that the core recommends?',
@@ -875,7 +875,7 @@ async function seed(only) {
     };
     // P1 edits a confirmed section → the agent is refused (checked_section) and escalates to the page author
     try {
-      const content = await edit('stains/dapi.md', (t) =>
+      const content = await edit('stains/fluorescent/dapi.md', (t) =>
         t.replace(
           'It is used extensively in fluorescence microscopy.',
           'It is used extensively in fluorescence microscopy. When bound to DNA, DAPI is excited by ultraviolet light (about 358 nm) and emits blue light (about 461 nm).',
@@ -883,7 +883,7 @@ async function seed(only) {
       );
       const slug = await submit(
         'kenji',
-        'stains/dapi.md',
+        'stains/fluorescent/dapi.md',
         content,
         'Add the excitation and emission maxima to the lead; we keep getting asked which filter set to use.',
       );
@@ -903,7 +903,7 @@ async function seed(only) {
     }
     // P2 fixes the section under re-check → the agent asks the page authors in a discussion
     try {
-      const content = await edit('stains/trichrome-staining.md', (t) =>
+      const content = await edit('stains/histology/trichrome-staining.md', (t) =>
         t
           .replace(
             'It is usually applied from a saturated solution in 80% ethanol',
@@ -913,7 +913,7 @@ async function seed(only) {
       );
       const slug = await submit(
         'daniel',
-        'stains/trichrome-staining.md',
+        'stains/histology/trichrome-staining.md',
         content,
         'Fix the step order in Procedure and remove the broken "(2021)." citations reported by readers.',
       );
@@ -930,7 +930,7 @@ async function seed(only) {
     // P3 drops a citation → quality finding, the agent sends it back
     try {
       let removed = '';
-      const content = await edit('analysis/cell-painting.md', (t) => {
+      const content = await edit('analysis/screening/cell-painting.md', (t) => {
         const at = t.indexOf('## Methodology');
         const m = t.slice(at).match(/\[\^[^\]]+\](?!:)/);
         removed = m[0];
@@ -938,7 +938,7 @@ async function seed(only) {
       });
       const slug = await submit(
         'priya',
-        'analysis/cell-painting.md',
+        'analysis/screening/cell-painting.md',
         content,
         'Tidy up the Methodology paragraph.',
       );
@@ -969,8 +969,8 @@ async function seed(only) {
     try {
       const slug = await submit(
         'hannah',
-        'stains/rhodamine.md',
-        fs.readFileSync(path.join(PAGES, 'stains/rhodamine.md'), 'utf8'),
+        'stains/fluorescent/rhodamine.md',
+        fs.readFileSync(path.join(PAGES, 'stains/fluorescent/rhodamine.md'), 'utf8'),
         'New overview page for the rhodamine dye family, linking Rhodamine B.',
       );
       await agentReview(slug, {
@@ -984,7 +984,7 @@ async function seed(only) {
     }
     // P5 a small edit approved by the agent → a second version in History
     try {
-      const content = await edit('microscopy/ultramicrotomy.md', (t) =>
+      const content = await edit('microscopy/electron/ultramicrotomy.md', (t) =>
         t.replace(
           '## Ultramicrotomy process\n\n',
           '## Ultramicrotomy process\n\nSections for transmission electron microscopy are typically 50–100 nm thick. ',
@@ -992,7 +992,7 @@ async function seed(only) {
       );
       const slug = await submit(
         'hannah',
-        'microscopy/ultramicrotomy.md',
+        'microscopy/electron/ultramicrotomy.md',
         content,
         'State the usual section thickness for TEM.',
       );
@@ -1008,10 +1008,10 @@ async function seed(only) {
     // a draft that is not submitted yet
     try {
       const d = await as.minh.ok('POST', '/drafts', {
-        targetPath: 'microscopy/objective-optics.md',
+        targetPath: 'microscopy/optics/objective-optics.md',
         section: null,
       });
-      const pg = await page('microscopy/objective-optics.md');
+      const pg = await page('microscopy/optics/objective-optics.md');
       await as.minh.ok(
         'PATCH',
         `/drafts/${d.id}`,
@@ -1033,10 +1033,10 @@ async function seed(only) {
 
     // ---- 6. follows -------------------------------------------------------------------------------
     for (const [who, p] of [
-      ['tom', 'analysis/cell-painting.md'],
-      ['lucia', 'stains/trichrome-staining.md'],
-      ['sofia', 'stains/dapi.md'],
-      ['kenji', 'analysis/cellprofiler.md'],
+      ['tom', 'analysis/screening/cell-painting.md'],
+      ['lucia', 'stains/histology/trichrome-staining.md'],
+      ['sofia', 'stains/fluorescent/dapi.md'],
+      ['kenji', 'analysis/software/cellprofiler.md'],
       ['an', 'microscopy/basics.md'],
       ['priya', 'analysis/colocalization.md'],
     ]) {
