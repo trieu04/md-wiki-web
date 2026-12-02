@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import { CountBadge } from './CountBadge';
 import { SearchInput } from './SearchInput';
 
-export type TopBarActive = 'home' | 'browse' | 'recent' | 'search' | 'you' | 'workspace' | 'none';
+export type TopBarActive =
+  'home' | 'browse' | 'graph' | 'recent' | 'search' | 'you' | 'workspace' | 'none';
 
 export type TopBarProps = {
   active?: TopBarActive;
@@ -49,6 +50,8 @@ export function TopBar({
   const links = [
     { id: 'home', label: 'Home', href: '/' },
     { id: 'browse', label: 'Browse', href: browseHref },
+    // D-256: the wiki link graph.
+    { id: 'graph', label: 'Graph', href: '/graph' },
     { id: 'recent', label: 'Recent changes', href: '/#recent' },
   ] as const;
   const workspace = active === 'workspace';

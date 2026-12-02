@@ -16,7 +16,9 @@ export async function settingsOf(db: Db): Promise<ReviewSettings> {
   );
 }
 
-export function triggerConfigOf(s: Pick<ReviewSettings, 'agentEditsHumanPages' | 'customTriggers'>) {
+export function triggerConfigOf(
+  s: Pick<ReviewSettings, 'agentEditsHumanPages' | 'customTriggers'>,
+) {
   const custom = Array.isArray(s.customTriggers)
     ? (s.customTriggers as unknown as CustomTrigger[])
     : [];
@@ -34,7 +36,11 @@ export function triggerConfigOf(s: Pick<ReviewSettings, 'agentEditsHumanPages' |
 export async function agentFacts(
   db: Db,
   settings?: ReviewSettings,
-): Promise<{ model: ReviewModel; paused: boolean; agent: { id: string; available: boolean } | null }> {
+): Promise<{
+  model: ReviewModel;
+  paused: boolean;
+  agent: { id: string; available: boolean } | null;
+}> {
   const s = settings ?? (await settingsOf(db));
   if (!s.reviewerAgentId) return { model: s.reviewModel, paused: s.agentPaused, agent: null };
   const user = await db.user.findUnique({
@@ -42,7 +48,11 @@ export async function agentFacts(
     select: { id: true, kind: true, disabledAt: true },
   });
   if (!user || user.kind !== 'agent' || user.disabledAt)
-    return { model: s.reviewModel, paused: s.agentPaused, agent: user ? { id: user.id, available: false } : null };
+    return {
+      model: s.reviewModel,
+      paused: s.agentPaused,
+      agent: user ? { id: user.id, available: false } : null,
+    };
   const now = new Date();
   const tokens = await db.apiToken.count({
     where: {
@@ -52,7 +62,11 @@ export async function agentFacts(
       OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
     },
   });
-  return { model: s.reviewModel, paused: s.agentPaused, agent: { id: user.id, available: tokens > 0 } };
+  return {
+    model: s.reviewModel,
+    paused: s.agentPaused,
+    agent: { id: user.id, available: tokens > 0 },
+  };
 }
 
 /**

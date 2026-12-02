@@ -9,6 +9,10 @@ import type { Label, LabelThreshold, ReviewerKind, SectionLabelInput } from './l
 
 export const ATTEST_KINDS = ['useful', 'checked', 'used'] as const;
 export type AttestKind = (typeof ATTEST_KINDS)[number];
+/** Confirm/reject ballots (D-254), stored as attestations of these kinds; the reason is required. */
+export const BALLOT_VOTES = ['confirm', 'reject'] as const;
+export type BallotVote = (typeof BALLOT_VOTES)[number];
+export const BALLOT_REASON_MAX = 2000;
 export const REPORT_KINDS = ['wrong', 'outdated', 'unclear', 'source', 'other'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 export const CHECK_RESULTS = ['supports', 'partly', 'contradicts', 'unverifiable'] as const;
@@ -43,7 +47,8 @@ const DAY_MS = 86_400_000;
 // ---- cited sources (D-176) --------------------------------------------------------------------
 
 const DOI = /\b(10\.\d{4,9}\/[^\s"<>)\]]+)/gi;
-const LINK = /\]\(\s*<?(https?:\/\/[^\s)>]+)>?(?:\s+"[^"]*")?\s*\)|<(https?:\/\/[^>\s]+)>|(?:^|[\s(])(https?:\/\/[^\s<>)\]]+)/gi;
+const LINK =
+  /\]\(\s*<?(https?:\/\/[^\s)>]+)>?(?:\s+"[^"]*")?\s*\)|<(https?:\/\/[^>\s]+)>|(?:^|[\s(])(https?:\/\/[^\s<>)\]]+)/gi;
 
 function trimRef(value: string): string {
   return value.replace(/[.,;:]+$/, '');
@@ -120,12 +125,7 @@ export interface SourceTier {
   line: number;
 }
 export type TierWarningCode =
-  | 'NO_TABLE'
-  | 'MISSING_COLUMN'
-  | 'BAD_TIER'
-  | 'BAD_DATE'
-  | 'DUPLICATE_MATCH'
-  | 'STALE_REVIEW';
+  'NO_TABLE' | 'MISSING_COLUMN' | 'BAD_TIER' | 'BAD_DATE' | 'DUPLICATE_MATCH' | 'STALE_REVIEW';
 export interface TierWarning {
   line: number;
   code: TierWarningCode;
@@ -254,7 +254,10 @@ export function bodyHash(section: Pick<SectionShape, 'level' | 'text'>): string 
   if (section.level === 0) return sectionHash(section.text);
   const lines = section.text.split(/\r\n|\r|\n/);
   // A setext heading spans two lines (title + underline).
-  const skip = lines.length > 1 && /^\s*(=+|-+)\s*$/.test(lines[1] ?? '') && !/^#/.test(lines[0] ?? '') ? 2 : 1;
+  const skip =
+    lines.length > 1 && /^\s*(=+|-+)\s*$/.test(lines[1] ?? '') && !/^#/.test(lines[0] ?? '')
+      ? 2
+      : 1;
   return sectionHash(lines.slice(skip).join('\n'));
 }
 export interface AnchorRename {
@@ -322,12 +325,7 @@ export function aliasKeys(
 // ---- attestations (D-166, D-167) --------------------------------------------------------------
 
 export type AttestationEventStatus =
-  | 'withdrawn'
-  | 'confirmed'
-  | 'confirmed_error'
-  | 'dismissed'
-  | 'fixed'
-  | 'downweighted';
+  'withdrawn' | 'confirmed' | 'confirmed_error' | 'dismissed' | 'fixed' | 'downweighted';
 export type AttestationState =
   | 'active'
   | 'withdrawn'
@@ -374,7 +372,7 @@ export function attestationIssues(input: {
  * then invalidation of its source ref. Reports without a decision are `open`.
  */
 export function attestationState(
-  a: { kind: AttestKind | 'report'; sectionHash: string },
+  a: { kind: AttestKind | BallotVote | 'report'; sectionHash: string },
   events: readonly { status: AttestationEventStatus }[],
   ctx: { currentHashes: ReadonlySet<string>; invalidated: boolean },
 ): AttestationState {
@@ -408,7 +406,10 @@ export function reportRateLimit(
   const oldest = recent[recent.length - limit.count] ?? now.getTime();
   return {
     ok: false,
-    retryAfterSeconds: Math.max(1, Math.ceil((oldest + limit.days * DAY_MS - now.getTime()) / 1000)),
+    retryAfterSeconds: Math.max(
+      1,
+      Math.ceil((oldest + limit.days * DAY_MS - now.getTime()) / 1000),
+    ),
   };
 }
 
@@ -442,7 +443,8 @@ export function teamCounts(
     }
     const sizes = new Map([...byTeam].map(([t, s]) => [t, s.size]));
     for (const a of aggregates)
-      if (a.metric === kind) sizes.set(a.team ?? NO_TEAM, (sizes.get(a.team ?? NO_TEAM) ?? 0) + a.count);
+      if (a.metric === kind)
+        sizes.set(a.team ?? NO_TEAM, (sizes.get(a.team ?? NO_TEAM) ?? 0) + a.count);
     const teams = [...sizes]
       .map(([team, people]) => ({ team, people }))
       .sort((x, y) => y.people - x.people || x.team.localeCompare(y.team, 'en'));
@@ -452,6 +454,56 @@ export function teamCounts(
     new Set(rows.filter((r) => r.kind === 'useful' && counts(r.state)).map((r) => r.actorId)).size +
     aggregates.filter((a) => a.metric === 'useful').reduce((n, a) => n + a.count, 0);
   return { checked: of('checked'), used: of('used'), useful };
+}
+
+/** What a person did on a page, in display order (D-253). */
+export const PAGE_PERSON_ROLES = [
+  'reviewed',
+  'edited',
+  'confirmed',
+  'rejected',
+  'source_check',
+  'checked',
+  'used',
+  'useful',
+  'discussed',
+] as const;
+export type PagePersonRole = (typeof PAGE_PERSON_ROLES)[number];
+export interface PagePersonRow {
+  actorId: string;
+  role: PagePersonRole;
+  at: Date;
+  /** Attestations only: a withdrawn one is not listed. */
+  state?: AttestationState;
+}
+export interface PagePerson {
+  actorId: string;
+  roles: PagePersonRole[];
+  lastAt: Date;
+}
+/**
+ * Named people on a page (D-253, overrides D-168 for the page list): one entry per person,
+ * roles in display order, newest activity first. Withdrawn attestations are dropped; an
+ * attestation on an old version still lists the person (they did act on the page).
+ */
+export function pagePeople(rows: readonly PagePersonRow[]): PagePerson[] {
+  const byActor = new Map<string, { roles: Set<PagePersonRole>; lastAt: number }>();
+  for (const row of rows) {
+    if (row.state === 'withdrawn') continue;
+    const entry = byActor.get(row.actorId) ?? { roles: new Set(), lastAt: -Infinity };
+    entry.roles.add(row.role);
+    entry.lastAt = Math.max(entry.lastAt, row.at.getTime());
+    byActor.set(row.actorId, entry);
+  }
+  return [...byActor]
+    .map(([actorId, { roles, lastAt }]) => ({
+      actorId,
+      roles: PAGE_PERSON_ROLES.filter((role) => roles.has(role)),
+      lastAt: new Date(lastAt),
+    }))
+    .sort(
+      (x, y) => y.lastAt.getTime() - x.lastAt.getTime() || x.actorId.localeCompare(y.actorId, 'en'),
+    );
 }
 
 /** Reciprocal pairs (D-170): each attested a version the other authored. */
@@ -537,13 +589,16 @@ interface Timed {
 }
 export interface SectionEvidence {
   currentHash: string;
-  reviews: readonly (Timed & { kind: ReviewerKind })[];
+  reviews: readonly (Timed & { kind: ReviewerKind; reviewerId?: string })[];
   sourceChecks: readonly (Timed & {
     checkerKind: ReviewerKind;
     result: SourceCheckResult;
     sourceRef: string;
+    checkerId?: string;
   })[];
-  ownerConfirmations: readonly Timed[];
+  ownerConfirmations: readonly (Timed & { ownerId?: string })[];
+  /** Active confirm/reject ballots (D-254); withdrawn ones are filtered by the caller. */
+  ballots?: readonly (Timed & { voterId: string; vote: 'confirm' | 'reject' })[];
   errors: readonly (Timed & { reason: string })[];
   /** Flags still open (resolved ones are filtered by the caller). */
   flags: readonly (Timed & { reason: string })[];
@@ -574,7 +629,8 @@ export function labelInputFromEvidence(e: SectionEvidence): SectionLabelInput {
   const humanFail = now.filter((c) => c.result === 'not_supported' && c.checkerKind === 'person');
   const agentFail = now.filter((c) => c.result === 'not_supported' && c.checkerKind === 'agent');
   const retracted = e.invalidations.filter(
-    (i) => i.kind === 'retraction' && e.citedRefs.includes(i.ref) && !e.clearedRetractions.has(i.id),
+    (i) =>
+      i.kind === 'retraction' && e.citedRefs.includes(i.ref) && !e.clearedRetractions.has(i.id),
   );
   const unverifiable = now.filter((c) => c.result === 'unverifiable');
   const supported = now.filter((c) => c.result === 'supported');
@@ -624,9 +680,12 @@ export function labelInputFromEvidence(e: SectionEvidence): SectionLabelInput {
           reason: 'Another page contradicts this section',
         })),
     ],
-    reviewedVersions: e.reviews.map((r) =>
-      latestUnverifiable && r.sectionHash === hash ? { ...r, reason: 'source not checkable' } : r,
-    ),
+    reviewedVersions: e.reviews.map(({ reviewerId, ...r }) => ({
+      ...r,
+      ...(reviewerId && { voterId: reviewerId }),
+      ...(latestUnverifiable &&
+        r.sectionHash === hash && { reason: 'source not checkable' as const }),
+    })),
     sourceChecks: checks.map((c) => ({
       id: c.id,
       sectionHash: c.sectionHash,
@@ -634,8 +693,21 @@ export function labelInputFromEvidence(e: SectionEvidence): SectionLabelInput {
       checkerKind: c.checkerKind,
       result: c.result,
       valid: c.valid,
+      ...(c.checkerId && { voterId: c.checkerId }),
     })),
-    ownerConfirmations: e.ownerConfirmations.map((o) => ({ ...o, kind: 'person', valid: true })),
+    ownerConfirmations: e.ownerConfirmations.map(({ ownerId, ...o }) => ({
+      ...o,
+      kind: 'person' as const,
+      valid: true,
+      ...(ownerId && { voterId: ownerId }),
+    })),
+    votes: (e.ballots ?? []).map((b) => ({
+      id: b.id,
+      voterId: b.voterId,
+      vote: b.vote,
+      sectionHash: b.sectionHash,
+      time: b.time,
+    })),
     ...(e.threshold && { threshold: e.threshold }),
   };
 }
@@ -670,7 +742,12 @@ export const QUEUE_OUTCOMES: Record<QueueType, readonly string[]> = {
 };
 /** Reach first (links, then teams), then blocking, then oldest. */
 export function queueOrder<
-  T extends { reach: { linkedFrom: number; teams: number }; blocking: boolean; at: string; id: string },
+  T extends {
+    reach: { linkedFrom: number; teams: number };
+    blocking: boolean;
+    at: string;
+    id: string;
+  },
 >(items: readonly T[]): T[] {
   return [...items].sort(
     (a, b) =>
@@ -715,7 +792,11 @@ export function validateGateChange(
   const issues: FieldIssue[] = [];
   const record = input.runRecord?.trim() ?? '';
   if (!record)
-    issues.push({ path: 'runRecord', code: 'REQUIRED', message: 'Enter the experiment run record' });
+    issues.push({
+      path: 'runRecord',
+      code: 'REQUIRED',
+      message: 'Enter the experiment run record',
+    });
   else if (record.length > 300 || record.includes('\0') || record.split('/').includes('..'))
     issues.push({ path: 'runRecord', code: 'INVALID', message: 'Not a run record path' });
   if (!input.runDate)
@@ -750,7 +831,9 @@ export interface NotificationPrefs {
   channel: PrefChannel;
 }
 /** Absent rows mean the defaults: every event on, wiki only. */
-export function prefsFromRows(rows: readonly { event: string; channel: StoredChannel }[]): NotificationPrefs {
+export function prefsFromRows(
+  rows: readonly { event: string; channel: StoredChannel }[],
+): NotificationPrefs {
   const by = new Map(rows.map((r) => [r.event, r.channel]));
   const events = Object.fromEntries(PREF_EVENTS.map((e) => [e, by.get(e) !== 'off'])) as Record<
     PrefEvent,
@@ -759,7 +842,9 @@ export function prefsFromRows(rows: readonly { event: string; channel: StoredCha
   const email = rows.some((r) => r.channel === 'email_daily');
   return { events, channel: email ? 'wiki_and_daily_email' : 'wiki' };
 }
-export function rowsFromPrefs(prefs: NotificationPrefs): { event: PrefEvent; channel: StoredChannel }[] {
+export function rowsFromPrefs(
+  prefs: NotificationPrefs,
+): { event: PrefEvent; channel: StoredChannel }[] {
   const on: StoredChannel = prefs.channel === 'wiki_and_daily_email' ? 'email_daily' : 'in_app';
   return PREF_EVENTS.map((event) => ({ event, channel: prefs.events[event] ? on : 'off' }));
 }
@@ -772,7 +857,8 @@ export function deliveryFor(
   // Duty and outcome notices ignore the toggles but respect the channel (§7.7.9).
   if (event === 'report_received' || event === 'mention' || event === 'report_outcome')
     return { inApp: true, email };
-  if (event === 'weekly_summary') return { inApp: false, email: email && prefs.events.weekly_summary };
+  if (event === 'weekly_summary')
+    return { inApp: false, email: email && prefs.events.weekly_summary };
   return prefs.events[event] ? { inApp: true, email } : { inApp: false, email: false };
 }
 
@@ -814,8 +900,7 @@ export function buildDigest(
 /** Reader-facing words for each label when the label is the subject of `Why this label`. */
 export const LABEL_MEANING: Record<Label, string> = {
   checked: 'A person compared this version with its source and it matched.',
-  reviewed:
-    'A reviewer approved this version; nobody has checked it against its source yet.',
+  reviewed: 'A reviewer approved this version; nobody has checked it against its source yet.',
   not_reviewed: 'This version was written before review started, or was never approved.',
   recheck: 'This section is being checked again. Use with care.',
   error: 'This section is known to be wrong. Do not rely on it until it is fixed.',

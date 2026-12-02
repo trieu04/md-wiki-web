@@ -8,6 +8,8 @@ export const queryKeys = {
   search: (request: SearchRequest) => ['search', request] as const,
   page: (path: string) => ['wiki.page', { path }] as const,
   topic: (topic: string) => ['wiki.tree', { topic }] as const,
+  // D-256: under the `wiki.` family so page changes refresh it with the tree.
+  graph: (params: { path?: string; depth?: number }) => ['wiki.graph', params] as const,
   history: (path: string) => ['wiki.history', { path }] as const,
   adminUsers: ['admin.users', {}],
   adminTeams: ['admin.teams', {}],
@@ -42,6 +44,11 @@ export const queryKeys = {
   why: (path: string, anchor: string) => ['why', path, anchor] as const,
   people: (path: string, anchor: string, reveal: boolean) =>
     ['people', path, anchor, { reveal }] as const,
+  // D-254: under the `['people', path]` prefix so every credibility write refreshes it.
+  ballots: (path: string, anchor: string) => ['people', path, anchor, 'ballots'] as const,
+  // D-253: under the `['people', path]` and `['topics']` prefixes so reader actions refresh them.
+  pagePeople: (path: string) => ['people', path, 'page'] as const,
+  pageTopics: (path: string) => ['topics', { path, filter: 'all' }] as const,
   follows: ['me.follows', {}],
   activity: (kind: string) => ['me.activity', { kind }] as const,
   summary: ['me.summary', {}],

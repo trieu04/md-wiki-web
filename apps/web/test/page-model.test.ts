@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { visualHistory, visualPage, visualPageTopic } from '../src/dev/fixtures/reading';
 import type { PageDto } from '../src/features/markdown/model';
 import {
+  pagePeopleModel,
   historyModel,
   pageArticleModel,
   pageHeaderModel,
-  topicModel,
 } from '../src/features/page/model';
+import { buildPageTree, pageTreeAncestors, pageTreeRows } from '../src/features/navigation/model';
 
 const noSpread = { checked: 0, reviewed: 0, recheck: 0, error: 0, not_reviewed: 0 };
 
@@ -20,8 +21,8 @@ describe('reading view models', () => {
       status: '1 section under re-check',
       spread: {
         counts: visualPage.pageLabel.spread,
-        ariaLabel: '5 sections: 1 checked, 2 reviewed, 1 under re-check, 1 not reviewed',
-        caption: '1 checked · 2 reviewed · 1 not reviewed',
+        ariaLabel: '5 sections: 1 confirmed, 2 reviewed, 1 under re-check, 1 initial',
+        caption: '1 confirmed · 2 reviewed · 1 initial',
       },
     });
   });
@@ -36,7 +37,7 @@ describe('reading view models', () => {
     expect(header).toMatchObject({
       maintainers: null,
       usedBy: null,
-      status: 'Not reviewed',
+      status: 'Initial',
       spread: null,
     });
     expect(
@@ -59,28 +60,29 @@ describe('reading view models', () => {
     expect(header.spread?.caption).toBe('2 under re-check');
   });
 
-  it('keeps API topic order, labels and exact current paths; encodes nested wiki URLs', () => {
+  it('keeps API topic order, labels and exact current paths in the page tree; encodes nested wiki URLs', () => {
     const path = 'Lab/日本 語 #%?.md';
     const page = { ...visualPage, path };
     const [first, ...rest] = visualPageTopic.pages;
     if (!first) throw new Error('Missing first sibling');
-    const wrongTopic = { ...visualPageTopic, id: 'other' };
-    const model = topicModel(page, {
+    const wrongTopic = { ...visualPageTopic, id: 'other', pages: [] };
+    const topics = buildPageTree({
       topics: [wrongTopic, { ...visualPageTopic, pages: [{ ...first, path }, ...rest] }],
     });
-    expect(model.links.map(({ title }) => title)).toEqual(
-      visualPageTopic.pages.map(({ title }) => title),
+    const rows = pageTreeRows(topics, new Set(pageTreeAncestors(topics, path)), path);
+    const pages = rows.flatMap(({ node, current }) =>
+      node.kind === 'page' ? [{ ...node, current }] : [],
     );
-    expect(model.links[0]).toMatchObject({
+    expect(pages.map(({ name }) => name)).toEqual(visualPageTopic.pages.map(({ title }) => title));
+    expect(pages[0]).toMatchObject({
       href: '/wiki/Lab/%E6%97%A5%E6%9C%AC%20%E8%AA%9E%20%23%25%3F.md',
       label: 'recheck',
-      current: 'page',
+      current: true,
     });
     expect(pageHeaderModel(page).historyHref).toBe(
       '/wiki/Lab/%E6%97%A5%E6%9C%AC%20%E8%AA%9E%20%23%25%3F.md/history',
     );
-    expect(model.links.slice(1).every(({ current }) => current == null)).toBe(true);
-    expect(topicModel(page, { topics: [wrongTopic] }).links).toEqual([]);
+    expect(pages.slice(1).every(({ current }) => !current)).toBe(true);
   });
 
   it('uses API anchors for the contents and headings including duplicate titles and a headingless lead', () => {
@@ -158,4 +160,36 @@ it('keeps newest-first history across cursor pages and formats capture times in 
     { ...older, captured: '22 Nov 2026, 18:04 UTC' },
   ]);
   expect(historyModel([{ items: [], nextCursor: null }])).toEqual([]);
+});
+
+it('People on this page: roles in words, formatted date, and a remainder line (D-253)', () => {
+  const model = pagePeopleModel({
+    path: 'a.md',
+    total: 3,
+    items: [
+      {
+        name: 'Mai',
+        team: 'Imaging',
+        roles: ['reviewed', 'discussed'],
+        lastAt: '2026-11-20T10:00:00Z',
+      },
+      {
+        name: 'Mai',
+        team: null,
+        roles: ['source_check', 'checked', 'used', 'useful', 'edited'],
+        lastAt: '2026-11-01T10:00:00Z',
+      },
+    ],
+  });
+  expect(model.people.map((p) => p.roles)).toEqual([
+    'Reviewed · Discussed',
+    'Checked a source · Checked it · Used it in practice · Found it useful · Edited',
+  ]);
+  expect(new Set(model.people.map((p) => p.key)).size).toBe(2);
+  expect(model.people[0]?.last).toBe('20 Nov');
+  expect(model.more).toBe('and 1 more');
+  expect(pagePeopleModel({ path: 'a.md', total: 0, items: [] })).toEqual({
+    people: [],
+    more: null,
+  });
 });

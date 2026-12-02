@@ -2,7 +2,6 @@ import type { components } from '@md-wiki/contracts';
 import { formatDate, formatDateTime, labelMeta, type Label } from '@md-wiki/domain';
 import { markdownModel, type PageDto } from '../markdown/model';
 
-export type TreeDto = components['schemas']['TreeDto'];
 type SectionDto = PageDto['sections'][number];
 
 export function pageHref(path: string) {
@@ -17,11 +16,11 @@ export function editorHref(path: string, section?: string | null) {
 
 const joinNames = new Intl.ListFormat('en-GB');
 const spreadLabels = {
-  checked: 'checked',
+  checked: 'confirmed',
   reviewed: 'reviewed',
   recheck: 'under re-check',
   error: 'with confirmed errors',
-  not_reviewed: 'not reviewed',
+  not_reviewed: 'initial',
 } as const satisfies Record<Label, string>;
 const spreadOrder = ['checked', 'reviewed', 'recheck', 'error', 'not_reviewed'] as const;
 const sectionCount = (n: number) => `${String(n)} ${n === 1 ? 'section' : 'sections'}`;
@@ -65,20 +64,6 @@ export function pageHeaderModel(page: PageDto) {
             .join(' · '),
         }
       : null,
-  };
-}
-
-export function topicModel(page: PageDto, tree: TreeDto) {
-  const pages = tree.topics.find(({ id }) => id === page.topic.id)?.pages ?? [];
-  return {
-    title: page.topic.name,
-    links: pages.map(({ path, title, pageLabel }) => ({
-      href: pageHref(path),
-      title,
-      label: pageLabel.label,
-      ariaLabel: `${title}: ${labelMeta[pageLabel.label]}`,
-      current: path === page.path ? ('page' as const) : undefined,
-    })),
   };
 }
 
@@ -131,7 +116,6 @@ export function pageArticleModel(page: PageDto) {
 }
 
 export type PageHeaderModel = ReturnType<typeof pageHeaderModel>;
-export type TopicModel = ReturnType<typeof topicModel>;
 export type PageArticleModel = ReturnType<typeof pageArticleModel>;
 
 type HistoryDto = components['schemas']['HistoryDto'];
@@ -157,7 +141,7 @@ export function changedOutsideReviewNote(page: Pick<PageDto, 'changedOutsideRevi
   return page.changedOutsideReview
     ? {
         title: 'Changed outside review',
-        text: 'This page was edited directly in the wiki folder after its last review. Sections that changed show Not reviewed until a reviewer approves them.',
+        text: 'This page was edited directly in the wiki folder after its last review. Sections that changed show Initial until a reviewer approves or a person confirms them.',
       }
     : null;
 }
@@ -175,4 +159,35 @@ export function sectionFor(page: PageDto, anchor: string) {
   return section
     ? { path: page.path, anchor: section.anchor, sectionHash: section.hash, title: section.title }
     : null;
+}
+
+type PagePeopleDto = components['schemas']['PagePeopleDto'];
+type PagePersonRole = PagePeopleDto['items'][number]['roles'][number];
+
+const personRoleText: Record<PagePersonRole, string> = {
+  reviewed: 'Reviewed',
+  edited: 'Edited',
+  confirmed: 'Confirmed',
+  rejected: 'Rejected',
+  source_check: 'Checked a source',
+  checked: 'Checked it',
+  used: 'Used it in practice',
+  useful: 'Found it useful',
+  discussed: 'Discussed',
+};
+
+/** *People on this page* (D-253): name, team and what they did, newest activity first. */
+export function pagePeopleModel(dto: PagePeopleDto) {
+  const more = dto.total - dto.items.length;
+  return {
+    people: dto.items.map(({ name, team, roles, lastAt }, index) => ({
+      key: `${String(index)}:${name}`,
+      name,
+      team,
+      roles: roles.map((role) => personRoleText[role]).join(' · '),
+      lastAt,
+      last: formatDate(new Date(lastAt)),
+    })),
+    more: more > 0 ? `and ${String(more)} more` : null,
+  };
 }

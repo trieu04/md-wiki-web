@@ -810,7 +810,13 @@ export class DiscussionsService {
     if (isActive(topic.status)) {
       await this.append(tx, topic, user, { kind: 'comment', body, mentions, status: topic.status });
     } else {
-      await this.append(tx, topic, user, { kind: 'reopen', body, mentions, status: 'open', closed: null });
+      await this.append(tx, topic, user, {
+        kind: 'reopen',
+        body,
+        mentions,
+        status: 'open',
+        closed: null,
+      });
       await audit(tx, user, 'topic.reopened', 'topic', topic.id, {
         reason: body,
         version: topic.version + 1,

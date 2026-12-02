@@ -36,11 +36,18 @@ export class CredibilityMaintenance {
     const purged = await this.purge(now);
     const pairs = await this.db.$transaction((tx) => this.queue.markPairs(tx));
     const digests = await this.notifications.runDigests(now);
-    await audit(this.db, identity?.user ?? null, 'credibility.maintenance', 'credibility', 'maintenance', {
-      ...purged,
-      pairs: pairs.pairs,
-      digests,
-    });
+    await audit(
+      this.db,
+      identity?.user ?? null,
+      'credibility.maintenance',
+      'credibility',
+      'maintenance',
+      {
+        ...purged,
+        pairs: pairs.pairs,
+        digests,
+      },
+    );
     return { purged, pairs: pairs.pairs, digests };
   }
 
@@ -55,7 +62,8 @@ export class CredibilityMaintenance {
             select: { attestationId: true, status: true },
           })
         : [];
-      const statusOf = (id: string) => events.filter((e) => e.attestationId === id).map((e) => e.status);
+      const statusOf = (id: string) =>
+        events.filter((e) => e.attestationId === id).map((e) => e.status);
       const keys = new Map<string, Parameters<typeof bucketOf>[0]>();
       const rows: RetentionRow[] = old.map((a) => {
         const statuses = statusOf(a.id);
@@ -70,7 +78,13 @@ export class CredibilityMaintenance {
           teamKey: a.teamId ?? '',
         };
         keys.set(bucketOf(key), key);
-        return { id: a.id, createdAt: a.createdAt, final, counted: !withdrawn, bucket: bucketOf(key) };
+        return {
+          id: a.id,
+          createdAt: a.createdAt,
+          final,
+          counted: !withdrawn,
+          bucket: bucketOf(key),
+        };
       });
       const plan = retentionPlan(rows, cutoff);
       const feedback = await tx.pageFeedback.findMany({ where: { createdAt: { lt: cutoff } } });
@@ -84,7 +98,13 @@ export class CredibilityMaintenance {
           teamKey: f.teamId ?? '',
         };
         keys.set(bucketOf(key), key);
-        return { id: f.id, createdAt: f.createdAt, final: true, counted: true, bucket: bucketOf(key) };
+        return {
+          id: f.id,
+          createdAt: f.createdAt,
+          final: true,
+          counted: true,
+          bucket: bucketOf(key),
+        };
       });
       const fbPlan = retentionPlan(fbRows, cutoff);
       for (const [bucket, n] of [...plan.add, ...fbPlan.add]) {
@@ -100,7 +120,8 @@ export class CredibilityMaintenance {
         await tx.attestationEvent.deleteMany({ where: { attestationId: { in: plan.purge } } });
         await tx.attestation.deleteMany({ where: { id: { in: plan.purge } } });
       }
-      if (fbPlan.purge.length) await tx.pageFeedback.deleteMany({ where: { id: { in: fbPlan.purge } } });
+      if (fbPlan.purge.length)
+        await tx.pageFeedback.deleteMany({ where: { id: { in: fbPlan.purge } } });
       return { attestations: plan.purge.length, feedback: fbPlan.purge.length };
     });
   }

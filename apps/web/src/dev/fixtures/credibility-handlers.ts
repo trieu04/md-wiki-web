@@ -1,12 +1,14 @@
 import { http, HttpResponse } from 'msw';
 import {
   visualActivity,
+  visualBallots,
   visualCredibilityPages,
   visualCredibilitySources,
   visualFollows,
   visualGates,
   visualNotices,
   visualNotifications,
+  visualPagePeople,
   visualPeople,
   visualPrefs,
   visualQueue,
@@ -30,6 +32,45 @@ export function credibilityHandlers(base: string) {
     }),
     http.get(`${base}/sections/:path/:anchor/people`, ({ request }) =>
       HttpResponse.json(visualPeople(new URL(request.url).searchParams.get('reveal') === 'true')),
+    ),
+    http.get(`${base}/sections/:path/:anchor/ballots`, () => HttpResponse.json(visualBallots)),
+    http.post(`${base}/ballots`, async ({ request }) => {
+      const body = (await request.json()) as { vote: 'confirm' | 'reject'; reason: string };
+      const mine = {
+        id: 'ballot-mine',
+        name: 'Owner',
+        team: null,
+        vote: body.vote,
+        source: 'ballot' as const,
+        reason: body.reason,
+        at: new Date().toISOString(),
+        mine: true,
+      };
+      const confirms = visualBallots.confirms + (body.vote === 'confirm' ? 1 : 0);
+      const rejects = visualBallots.rejects + (body.vote === 'reject' ? 1 : 0);
+      return HttpResponse.json(
+        {
+          ballots: {
+            ...visualBallots,
+            confirms,
+            rejects,
+            net: confirms - rejects,
+            items: [mine, ...visualBallots.items],
+            mine,
+          },
+          label: {
+            label: 'checked',
+            since: mine.at,
+            reviewerKind: 'person',
+            reason: null,
+            confirmedBy: confirms - rejects,
+          },
+        },
+        { status: 201 },
+      );
+    }),
+    http.get(`${base}/wiki/pages/:path/people`, ({ params }) =>
+      HttpResponse.json(visualPagePeople(String(params.path))),
     ),
     http.get(`${base}/me/follows`, () => HttpResponse.json(visualFollows)),
     http.post(`${base}/follows`, async ({ request }) => {

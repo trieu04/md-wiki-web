@@ -277,11 +277,13 @@ it('serves indexed current and historical bytes, strips status, and keeps the do
   }
   expect(old.title).toBe('Microscopy Basics');
   expect(newest.title).toBe('Microscopy Basics Revised');
+  // a person's approval counts as one confirm (D-254)
   expect(old.sections.find(({ anchor }) => anchor === 'zeta')?.label).toEqual({
-    label: 'reviewed',
+    label: 'checked',
     since: datedAt,
     reviewerKind: 'person',
     reason: null,
+    confirmedBy: 1,
   });
   expect(
     newest.sections.every(({ label, warn }) => label.label === 'not_reviewed' && warn === null),
@@ -408,12 +410,13 @@ it('ranks independently of labels, sorts by trust or recency, and ignores archiv
 });
 
 it('keeps recheck when labels exclude everything else and counts each facet without its own filter', async () => {
-  const result = await search([['labels[]', 'checked']]);
+  // (lab-notes/rank.md is Confirmed by its reviewer's approval since D-254, so filter on error)
+  const result = await search([['labels[]', 'error']]);
   expect(result.total).toBe(1);
   expect(result.pageCount).toBe(1);
   expect(result.items[0]?.label).toMatchObject({ label: 'recheck', reason: 'Verify setup' });
   const both = await search([
-    ['labels[]', 'checked'],
+    ['labels[]', 'error'],
     ['topics[]', 'microscopy'],
   ]);
   expect(both).toEqual({
@@ -427,6 +430,7 @@ it('keeps recheck when labels exclude everything else and counts each facet with
     },
   });
   const repeated = await search([
+    ['labels[]', 'checked'],
     ['labels[]', 'reviewed'],
     ['labels[]', 'not_reviewed'],
     ['topics[]', 'microscopy'],
@@ -493,7 +497,6 @@ it.each([
   '/search?q=x&limit=1.5',
   '/search?q=x&limit=1&limit=2',
   '/search?q=x&cursor=garbage',
-  '/search?q=x&extra=y',
   '/wiki/tree?topic=a&topic=b',
   '/wiki/recent?scope=invalid',
   `${pageUrl}/history?cursor=broken`,

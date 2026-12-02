@@ -14,7 +14,6 @@ import { notificationRow, unreadLabel } from '../src/features/notifications/mode
 import { isFollowing, sectionFor } from '../src/features/page/model';
 import { gateInput, gateRow } from '../src/features/settings/model';
 import {
-  activeUseful,
   canUndo,
   checkInput,
   checkSubmitLabel,
@@ -24,13 +23,11 @@ import {
   emptyReportForm,
   emptyUseForm,
   evidenceRows,
-  feedbackQuestion,
   HIDDEN_COUNTS_TEXT,
   peopleText,
   reportInput,
   trustMode,
   usedInput,
-  usefulInput,
   type AttestationDto,
   type AttestationResultDto,
   type PeopleDto,
@@ -231,8 +228,7 @@ describe('F-04 trust drawer model (§7.7.4, §7.7.6)', () => {
     });
   });
 
-  it('builds reports and useful attestations', () => {
-    expect(usefulInput(section, true)).toEqual({ ...ref, sawCounts: true, kind: 'useful' });
+  it('builds reports', () => {
     expect(reportInput(emptyReportForm('q'), section, false)).toEqual({
       ok: false,
       errors: { suggestion: 'Say what it should say, and how you know.' },
@@ -293,13 +289,6 @@ describe('F-04 trust drawer model (§7.7.4, §7.7.6)', () => {
     expect(canUndo(attestation({ kind: 'report', state: 'confirmed' }), now)).toBe(false);
   });
 
-  it('finds the viewer’s active Useful', () => {
-    const useful = attestation({ kind: 'useful' });
-    expect(activeUseful(people({ mine: [attestation(), useful] }))).toBe(useful);
-    expect(activeUseful(people({ mine: [{ ...useful, state: 'withdrawn' }] }))).toBeNull();
-    expect(activeUseful(undefined)).toBeNull();
-  });
-
   it('offers cited DOIs and links, deduplicated', () => {
     expect(
       citedChoices(
@@ -309,12 +298,6 @@ describe('F-04 trust drawer model (§7.7.4, §7.7.6)', () => {
       { value: 'doi:10.1101/abc', label: '10.1101/abc' },
       { value: 'url:https://example.org/a', label: 'https://example.org/a' },
     ]);
-  });
-
-  it('answers page feedback', () => {
-    expect(feedbackQuestion(null)).toBe('Did this page help with your work?');
-    expect(feedbackQuestion('yes')).toBe('Thanks. Counted for your team.');
-    expect(feedbackQuestion('no')).toMatch(/^Sorry/u);
   });
 });
 
@@ -475,8 +458,7 @@ describe('F-12 Credibility (§7.7.8)', () => {
     expect(coverageRow(at(visualCredibilityPages.items, 0))).toMatchObject({
       page: 'Confocal microscopy',
       label: 'recheck',
-      ariaLabel:
-        '5 sections: 1 checked against source, 2 reviewed, 1 under re-check, 1 not reviewed',
+      ariaLabel: '5 sections: 1 confirmed, 2 reviewed, 1 under re-check, 1 initial',
     });
     expect(
       coverageRow({ ...at(visualCredibilityPages.items, 0), oldestUnchecked: null }).oldest,

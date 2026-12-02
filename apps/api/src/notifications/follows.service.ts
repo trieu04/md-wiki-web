@@ -4,12 +4,7 @@ import type { FollowReason, Prisma } from '@prisma/client';
 import type { Identity } from '../auth/auth.service.js';
 import { AppError } from '../common/app-error.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import {
-  currentPages,
-  offsetCursor,
-  offsetOf,
-  pageLabels,
-} from '../wiki/current-sections.js';
+import { currentPages, offsetCursor, offsetOf, pageLabels } from '../wiki/current-sections.js';
 import type { Wire } from '../wiki/read.dto.js';
 import { SectionLabels } from '../wiki/section-labels.js';
 import { wikiPath } from '../wiki/storage/wiki-storage.js';
@@ -24,7 +19,10 @@ import type {
 type Tx = Prisma.TransactionClient;
 type FollowRow = Prisma.FollowGetPayload<object>;
 
-export function requireHuman(identity: Identity, action: 'follow' | 'attest' | 'report' | 'feedback') {
+export function requireHuman(
+  identity: Identity,
+  action: 'follow' | 'attest' | 'report' | 'feedback',
+) {
   const decision = can(
     { kind: identity.user.kind, roles: identity.user.roles, auth: identity },
     action,
@@ -58,8 +56,7 @@ export class FollowsService {
     const anchor = input.anchor ?? '';
     if (anchor && !page.sections.some((s) => s.anchor === anchor))
       throw new AppError('NOT_FOUND', 'No such section');
-    const muted =
-      input.muted === undefined ? undefined : input.muted ? new Date() : null;
+    const muted = input.muted === undefined ? undefined : input.muted ? new Date() : null;
     const row = await this.db.follow.upsert({
       where: { userId_path_anchor: { userId: identity.user.id, path, anchor } },
       create: { userId: identity.user.id, path, anchor, reason: 'manual', mutedAt: muted ?? null },
@@ -146,14 +143,22 @@ export class FollowsService {
             pageTitle: current.title,
             pageLabel: {
               label: label?.label ?? 'not_reviewed',
-              spread: label?.spread ?? { checked: 0, reviewed: 0, not_reviewed: 0, recheck: 0, error: 0 },
+              spread: label?.spread ?? {
+                checked: 0,
+                reviewed: 0,
+                not_reviewed: 0,
+                recheck: 0,
+                error: 0,
+              },
             },
             lastChange: {
               versionLabel: snap?.label ?? current.versionLabel,
               at: (snap?.capturedAt ?? current.updatedAt).toISOString(),
               summary:
                 publications.find(
-                  (p) => p.targetPath === f.path && p.versionLabel === (snap?.label ?? current.versionLabel),
+                  (p) =>
+                    p.targetPath === f.path &&
+                    p.versionLabel === (snap?.label ?? current.versionLabel),
                 )?.proposal.title ?? null,
             },
             checkAgain: checkAgain.map((s) => ({ anchor: s.anchor, title: s.title })),

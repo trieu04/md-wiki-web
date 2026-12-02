@@ -8,6 +8,7 @@ import {
   PrismaPublications,
 } from './indexer/publication-lookup.js';
 import { WikiIndexer } from './indexer/wiki-indexer.js';
+import { WikiGraphService } from './graph.service.js';
 import { WikiReadController } from './read.controller.js';
 import { SearchService } from './search.service.js';
 import { PageAuthors } from './page-authors.js';
@@ -23,6 +24,7 @@ export const WIKI_STORAGE = Symbol('WIKI_STORAGE');
   controllers: [WikiReadController],
   providers: [
     WikiReadService,
+    WikiGraphService,
     SearchService,
     SectionLabels,
     SectionEvidenceLoader,

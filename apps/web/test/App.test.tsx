@@ -17,6 +17,7 @@ import {
 } from '../src/dev/fixtures/reading';
 import { visualQueueItems } from '../src/dev/fixtures/credibility';
 import { credibilityHandlers } from '../src/dev/fixtures/credibility-handlers';
+import { visualGraph } from '../src/dev/fixtures/graph';
 import { createAppRouter } from '../src/router';
 
 const server = setupServer(
@@ -34,6 +35,9 @@ const server = setupServer(
       topic ? { topics: visualTree.topics.filter(({ id }) => id === topic) } : visualTree,
     );
   }),
+  http.get('*/api/v1/wiki/graph', ({ request }) =>
+    HttpResponse.json(visualGraph(new URL(request.url).searchParams)),
+  ),
   http.get('*/api/v1/wiki/recent', () => HttpResponse.json(visualRecent)),
   http.post('*/api/v1/drafts', () => HttpResponse.json(visualDraft(false))),
   http.get('*/api/v1/drafts/:id', () => HttpResponse.json(visualDraft(false))),
@@ -62,6 +66,8 @@ const scrollIntoView = vi.fn();
 beforeEach(() => {
   scrollIntoView.mockClear();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  // jsdom has no 2D canvas; the graph draws nothing but stays interactive.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
     configurable: true,
     value: scrollIntoView,
@@ -112,7 +118,7 @@ it.each([
       name: 'Confocal microscopy',
     }),
   ).toHaveAttribute('href', '/wiki/confocal-microscopy.md');
-  expect(screen.getByRole('img', { name: /^41% checked against source/u })).toBeVisible();
+  expect(screen.getByRole('img', { name: /^41% confirmed/u })).toBeVisible();
   // D-102: the section subline and *What changed* come from the version's publication.
   const row = within(screen.getByRole('table')).getByRole('row', { name: /Confocal microscopy/u });
   expect(row).toHaveTextContent('Detectors');
@@ -154,12 +160,7 @@ it('sends search controls through the generated binding, keeps recheck, and link
     'Pinhole alignment',
   );
   expect(requests.at(-1)?.get('sort')).toBe('trust');
-  for (const label of [
-    /^Checked against source/u,
-    /^Reviewed/u,
-    /^Not reviewed/u,
-    /^Confirmed error/u,
-  ]) {
+  for (const label of [/^Confirmed(?! error)/u, /^Reviewed/u, /^Initial/u, /^Confirmed error/u]) {
     await user.click(screen.getByRole('checkbox', { name: label }));
     await within(results).findByRole('note');
   }
@@ -332,14 +333,15 @@ it('loads a nested wiki path as one API parameter and renders the requested sect
 
 it('shows page and section labels, follows section anchors and omits deferred regions', async () => {
   const tree = vi.fn(({ request }: { request: Request }) => {
-    expect(new URL(request.url).searchParams.get('topic')).toBe(visualPage.topic.id);
+    // The page tree shows the whole wiki (D-255), not only the page's topic.
+    expect(new URL(request.url).searchParams.get('topic')).toBeNull();
     return HttpResponse.json({ topics: [visualPageTopic] });
   });
   server.use(http.get('*/api/v1/wiki/tree', tree));
   const router = open(`/wiki/${visualPage.path}`);
   const nav = await screen.findByRole('navigation', { name: 'Pages and contents' });
   expect(
-    await within(nav).findByRole('link', {
+    await within(nav).findByRole('treeitem', {
       name: 'Confocal microscopy: Under re-check',
       current: 'page',
     }),
@@ -382,7 +384,7 @@ it('shows page and section labels, follows section anchors and omits deferred re
     'true',
   );
   expect(within(article).getByRole('group', { name: 'This section: Overview' })).toBeVisible();
-  expect(within(article).getByText('Did this page help with your work?')).toBeVisible();
+  expect(within(article).queryByText('Did this page help with your work?')).not.toBeInTheDocument();
   expect(within(article).queryByText('Changed outside review')).not.toBeInTheDocument();
   const rail = screen.getByRole('complementary', { name: 'About this page' });
   expect(
@@ -402,7 +404,7 @@ it.each(['click', 'Enter', 'Space'] as const)(
     expect(overview).toHaveAttribute('aria-current', 'location');
     const region = within(article).getByRole('region', { name: 'Resolution' });
     const badge = within(region).getByRole('button', {
-      name: /^Resolution: Checked against source/u,
+      name: /^Resolution: Confirmed by/u,
     });
     const user = userEvent.setup();
     if (input === 'click') {
@@ -476,6 +478,78 @@ it('opens nested History, loads cursor pages and retries without dropping existi
   expect(await screen.findByRole('heading', { level: 1, name: visualPage.title })).toBeVisible();
 });
 
+it('shows the whole wiki as a tree: expand and collapse, keyboard navigation and filter', async () => {
+  const [sibling] = visualPageTopic.pages;
+  if (!sibling) throw new Error('Missing sibling fixture');
+  const other = {
+    id: 'lab-notes',
+    name: 'Lab notes',
+    pageCount: 2,
+    pages: [
+      { ...sibling, path: 'lab-notes/setup/zeiss.md', title: 'Zeiss setup' },
+      { ...sibling, path: 'lab-notes/rota.md', title: 'Rota' },
+    ],
+  };
+  server.use(
+    http.get('*/api/v1/wiki/tree', () => HttpResponse.json({ topics: [visualPageTopic, other] })),
+  );
+  open(`/wiki/${visualPage.path}`);
+  const tree = await screen.findByRole('tree', { name: 'Wiki pages' });
+  const user = userEvent.setup();
+  const current = within(tree).getByRole('treeitem', { current: 'page' });
+  expect(current).toHaveAttribute('tabindex', '0');
+  const topic = within(tree).getByRole('treeitem', {
+    name: `${visualPageTopic.name}, ${String(visualPageTopic.pages.length)} pages`,
+  });
+  expect(topic).toHaveAttribute('aria-expanded', 'true');
+  const lab = within(tree).getByRole('treeitem', { name: 'Lab notes, 2 pages' });
+  expect(lab).toHaveAttribute('aria-expanded', 'false');
+  expect(within(tree).queryByRole('treeitem', { name: /^Rota:/u })).not.toBeInTheDocument();
+  // Click expands; folders come before pages, with counts.
+  await user.click(lab);
+  expect(lab).toHaveAttribute('aria-expanded', 'true');
+  expect(within(tree).getByRole('treeitem', { name: 'Setup, 1 page' })).toHaveAttribute(
+    'aria-level',
+    '2',
+  );
+  expect(within(tree).getByRole('treeitem', { name: /^Rota:/u })).toHaveAttribute(
+    'href',
+    '/wiki/lab-notes/rota.md',
+  );
+  // Keyboard: Left goes to the parent, Left again collapses, Right expands again.
+  current.focus();
+  await user.keyboard('{ArrowLeft}');
+  expect(topic).toHaveFocus();
+  await user.keyboard('{ArrowLeft}');
+  expect(topic).toHaveAttribute('aria-expanded', 'false');
+  expect(within(tree).queryByRole('treeitem', { current: 'page' })).not.toBeInTheDocument();
+  await user.keyboard('{ArrowRight}');
+  expect(topic).toHaveAttribute('aria-expanded', 'true');
+  await user.keyboard('{End}');
+  expect(within(tree).getByRole('treeitem', { name: /^Rota:/u })).toHaveFocus();
+  await user.keyboard('{Home}{ArrowDown}');
+  expect(document.activeElement).toHaveAttribute('aria-level', '2');
+  // Filter opens every branch with a match and says how many pages match.
+  const filter = screen.getByRole('searchbox', { name: 'Filter pages' });
+  await user.type(filter, 'zeiss');
+  expect(screen.getByRole('status')).toHaveTextContent('1 page matches');
+  expect(
+    within(tree)
+      .getAllByRole('treeitem')
+      .map((item) => item.getAttribute('aria-label')),
+  ).toEqual(['Lab notes, 1 page', 'Setup, 1 page', expect.stringMatching(/^Zeiss setup:/u)]);
+  await user.keyboard('{ArrowDown}');
+  expect(within(tree).getByRole('treeitem', { name: 'Lab notes, 1 page' })).toHaveFocus();
+  filter.focus();
+  await user.clear(filter);
+  await user.type(filter, 'nothing like this');
+  expect(screen.getByRole('status')).toHaveTextContent('No pages match “nothing like this”.');
+  expect(screen.queryByRole('tree')).not.toBeInTheDocument();
+  await user.keyboard('{Escape}');
+  expect(filter).toHaveValue('');
+  expect(await screen.findByRole('tree', { name: 'Wiki pages' })).toBeVisible();
+});
+
 it('keeps page content readable when the topic tree fails and can retry into an empty tree', async () => {
   let release = () => {};
   const pending = new Promise<void>((resolve) => {
@@ -489,7 +563,7 @@ it('keeps page content readable when the topic tree fails and can retry into an 
   );
   open(`/wiki/${visualPage.path}`);
   const nav = await screen.findByRole('navigation', { name: 'Pages and contents' });
-  expect(within(nav).getByRole('region', { name: visualPage.topic.name })).toHaveAttribute(
+  expect(within(nav).getByRole('region', { name: 'Wiki pages' })).toHaveAttribute(
     'aria-busy',
     'true',
   );
@@ -500,7 +574,7 @@ it('keeps page content readable when the topic tree fails and can retry into an 
   expect(screen.getByRole('article', { name: visualPage.title })).toBeVisible();
   server.use(http.get('*/api/v1/wiki/tree', () => HttpResponse.json({ topics: [] })));
   await userEvent.setup().click(within(nav).getByRole('button', { name: 'Try again' }));
-  expect(await within(nav).findByText('No pages in this topic.')).toBeVisible();
+  expect(await within(nav).findByText('No pages yet.')).toBeVisible();
   expect(within(nav).getByRole('link', { name: 'Principle: Under re-check' })).toBeVisible();
 });
 
@@ -602,4 +676,78 @@ it.each([
   expect(password).toHaveValue('sample');
   expect(router.history.location.href).toBe(path);
   expect(JSON.stringify(sessionStorage)).not.toContain('sample');
+});
+
+it('opens the Graph from the top bar: topics, search and the most linked pages (D-256)', async () => {
+  const router = open('/graph');
+  const user = userEvent.setup();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Graph' })).toBeVisible();
+  const nav = screen.getByRole('navigation', { name: 'Wiki' });
+  const link = within(nav).getByRole('link', { name: 'Graph' });
+  expect(link).toHaveAttribute('href', '/graph');
+  expect(link).toHaveAttribute('aria-current', 'page');
+  const canvas = await screen.findByRole('img', { name: /^Graph of \d+ pages · \d+ links\./u });
+  expect(canvas).toHaveAttribute('tabindex', '0');
+  const filters = screen.getByRole('complementary', { name: 'Graph filters' });
+  const topic = within(filters).getByRole('checkbox', {
+    name: new RegExp(`^${visualPageTopic.name}`, 'u'),
+  });
+  expect(topic).toBeChecked();
+  const pageLink = () =>
+    within(within(filters).getByRole('region', { name: 'Most linked pages' })).queryByRole('link', {
+      name: new RegExp(`^${visualPage.title}`, 'u'),
+    });
+  expect(pageLink()).toHaveAttribute('href', `/wiki/${visualPage.path}`);
+  // Hiding the page's topic removes its pages.
+  await user.click(topic);
+  expect(pageLink()).toBeNull();
+  await user.click(topic);
+  await user.type(screen.getByRole('searchbox', { name: 'Search the graph' }), 'zzz-no-match');
+  expect(within(filters).getByRole('region', { name: 'Matching pages' })).toHaveTextContent(
+    'No pages match this search.',
+  );
+  await user.clear(screen.getByRole('searchbox', { name: 'Search the graph' }));
+  await user.click(pageLink() as HTMLElement);
+  expect(router.state.location.pathname).toBe(`/wiki/${visualPage.path}`);
+  // The Page rail links back to the Graph focused on the page; zoom controls are buttons.
+  await user.click(await screen.findByRole('link', { name: 'Open in the full graph' }));
+  expect(router.state.location.search).toEqual({ focus: visualPage.path });
+  expect(await screen.findByRole('button', { name: 'Zoom in' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Fit' })).toBeVisible();
+});
+
+it('shows the local graph in the Page rail with depth 1 or 2 and the page’s direct links', async () => {
+  const graph = vi.fn(({ request }: { request: Request }) => {
+    return HttpResponse.json(visualGraph(new URL(request.url).searchParams));
+  });
+  server.use(http.get('*/api/v1/wiki/graph', graph));
+  open(`/wiki/${visualPage.path}`);
+  const rail = await screen.findByRole('complementary', { name: 'About this page' });
+  const card = await within(rail).findByRole('region', { name: 'Linked pages' });
+  expect(
+    await within(card).findByRole('img', { name: /^Pages within 1 link of this page:/u }),
+  ).toBeVisible();
+  const [sibling] = visualPageTopic.pages.filter(({ path }) => path !== visualPage.path);
+  expect(within(card).getByRole('link', { name: sibling?.title ?? '' })).toHaveAttribute(
+    'href',
+    `/wiki/${sibling?.path ?? ''}`,
+  );
+  expect(within(card).getByText(/^links to \d+ pages · linked from \d+$/u)).toBeVisible();
+  const lastUrl = () => new URL(graph.mock.calls.at(-1)?.[0].request.url ?? 'http://x');
+  expect(lastUrl().searchParams.get('path')).toBe(visualPage.path);
+  expect(lastUrl().searchParams.get('depth')).toBe('1');
+  const group = within(card).getByRole('group', { name: 'Link depth' });
+  await userEvent.setup().click(within(group).getByRole('button', { name: '2 steps' }));
+  expect(within(group).getByRole('button', { name: '2 steps' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(
+    await within(card).findByRole('img', { name: /^Pages within 2 links of this page:/u }),
+  ).toBeVisible();
+  expect(lastUrl().searchParams.get('depth')).toBe('2');
+  expect(within(card).getByRole('link', { name: 'Open in the full graph' })).toHaveAttribute(
+    'href',
+    `/graph?focus=${encodeURIComponent(visualPage.path)}`,
+  );
 });

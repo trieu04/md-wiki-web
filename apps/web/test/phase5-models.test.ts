@@ -262,6 +262,8 @@ describe('SSE invalidation (D-96)', () => {
       ['why', 'a.md'],
       ['people', 'a.md'],
       ['wiki.tree'],
+      // D-256: the link graph follows page changes.
+      ['wiki.graph'],
       ['wiki.recent'],
       ['search'],
       // Phase 9 (§7.7.13): credibility views and the viewer's notices.

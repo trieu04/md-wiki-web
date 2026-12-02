@@ -244,7 +244,10 @@ export class WikiReadService {
   }
 
   /** `scope=mine` = the caller's unmuted follows (§7.7.9); no human caller → empty page. */
-  async recent(query: RecentInput, viewer?: { id: string; kind: string }): Promise<Wire<RecentDto>> {
+  async recent(
+    query: RecentInput,
+    viewer?: { id: string; kind: string },
+  ): Promise<Wire<RecentDto>> {
     let followed: string[] | null = null;
     if (query.scope === 'mine') {
       if (viewer?.kind !== 'human') return { items: [], nextCursor: null };

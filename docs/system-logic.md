@@ -32,7 +32,7 @@ Rules:
 | Time | Stored as `timestamptz` UTC; JSON as ISO-8601 with `Z`. Display formatting in `domain/time.ts` **[D-9]** |
 | Pagination | Cursor: `?limit=` (1–100, default 25) `&cursor=` → `{ items: T[], nextCursor: string \| null }` **[D-11]** |
 | Errors | `application/problem+json`: `{ type, title, status, code, detail?, fields?: {path, code, message}[], requestId }`. `code` is a value of `ErrorCode` (§9). Never a stack trace **[D-5]** |
-| Validation | DTOs validated by `class-validator` with `whitelist: true, forbidNonWhitelisted: true`. Invalid → `400 VALIDATION_FAILED` with `fields` |
+| Validation | DTOs validated by `class-validator` with `whitelist: true`; unknown properties are ignored. Invalid declared fields → `400 VALIDATION_FAILED` with `fields` |
 | Request id | `X-Request-Id` accepted or generated, echoed, logged, and in every problem body |
 | Hashes | SHA-256 lowercase hex of the exact bytes |
 | Bytes | Bundle and snapshot content stored as `bytea`, never reserialized |
@@ -1107,6 +1107,21 @@ CredibilityGate(capability pk, enabled bool, runRecord?, runDate date?, actorId?
 - **Page label** stays `pageLabel(sections)` = worst section + spread (§6).
 - `SectionDto.warn.fixProposalSlug` = the newest pending proposal on the path whose `section` is the anchor or `null` (whole page) when the label is `recheck`/`error`.
 
+#### 7.7.2a Trust labels v2: confirm/reject ballots [D-254, overrides D-161 for rule 4]
+
+Reader-facing words: `checked` = **Confirmed by N people**, `reviewed` = **Reviewed by Agent** / **Reviewed by a person**, `not_reviewed` = **Initial**, `recheck` = **Under re-check**, `error` = **Confirmed error** (`domain/label-meta.ts#labelText`). Wire keys are unchanged.
+
+- **Votes** (`domain/labels.ts#implicitVotes`, `tallyVotes`): every signed-in human except the **submitter** of the section version may cast a `confirm` or `reject` ballot with a reason (trimmed 1..2000). Stored as `Attestation(kind confirm|reject, note = reason)`. A person's approval of the proposal that published the version, their valid `supported` source check and an owner confirmation each count as a `confirm` by that person. Per person only the **latest** vote on the current hash counts; a new ballot appends `AttestationEvent(withdrawn, "Changed vote to …")` to their previous active ballot; withdrawing a ballot removes the vote. Evidence on an old hash never counts (anchor links apply).
+- **Net** = confirms − rejects. Precedence: 1 *Confirmed error* (unchanged, never from votes) → 2 *Under re-check* (existing reasons, or net < 0: reason "Rejected by N people[, confirmed by M]", `since` = earliest counting reject) → **net > 0: *Confirmed*** (`label = checked`, `reviewerKind = person`, `since` = newest counting confirm, `confirmedBy = net`; still subject to the `label_threshold` gate) → *Reviewed* (latest review) → *Initial*. Net 0 falls back to the review.
+- `LabelDto.confirmedBy?: integer ≥ 1`, present only for `checked`. `SearchHitDto.meta.checkedBy` = `confirmedBy` (0 otherwise).
+
+| Method | Path | Perm | Request | Response | Errors |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/ballots` | `attest` (session, human) | `BallotInput { path, anchor, sectionHash, vote: 'confirm'\|'reject', reason }` | `201 BallotResultDto { ballots: BallotsDto, label: LabelDto }` | `FORBIDDEN` (token, agent, submitter of the version), `NOT_FOUND`, `INVALID_PATH`, `SECTION_CHANGED`, `ALREADY_EXISTS` (same vote and same reason already active), `VALIDATION_FAILED` |
+| GET | `/sections/{path}/{anchor}/ballots` | `wiki.read` | | `BallotsDto { sectionHash, confirms, rejects, net, items: BallotItemDto[], mine: BallotItemDto \| null, canVote }` | `NOT_FOUND`, `INVALID_PATH` |
+
+`BallotItemDto { id, name, team, vote, source: 'ballot'|'approval'|'source_check'|'owner_confirmation', reason, at, mine }`, newest first; names are shown (accountable votes, like D-253). Withdraw a ballot with `POST /attestations/{id}/withdraw`. Audit `ballot.cast { vote, replaced[], path, anchor, sectionHash }`. `PagePersonRole` gains `confirmed`, `rejected`. Reader attestations `useful`/`checked`/`used` and page feedback are no longer offered in the UI (the API still accepts them; removal is a follow-up).
+
 #### 7.7.3 Evidence writes [D-163, D-164, D-165]
 
 | Method | Path | Perm | Request | Response | Errors |
@@ -1136,6 +1151,7 @@ interface AnchorLinkDto { path: string; oldAnchor: string; newAnchor: string; ol
 | --- | --- | --- | --- | --- | --- |
 | GET | `/sections/{path}/{anchor}/why` | `wiki.read` | `?versionLabel` (default current) | `WhyDto` | `NOT_FOUND`, `INVALID_PATH` |
 | GET | `/sections/{path}/{anchor}/people` | `wiki.read` | `?reveal=true` | `PeopleDto` | `NOT_FOUND`, `INVALID_PATH` |
+| GET | `/wiki/pages/{path}/people` | `wiki.read` (signed in) | | `PagePeopleDto` | `INVALID_PATH` |
 
 ```ts
 type EvidenceKind = 'review' | 'source_check' | 'owner_confirmation' | 'confirmed_error' | 'flag' | 'retraction' | 'report' | 'edge' | 'anchor_link';
@@ -1154,6 +1170,7 @@ interface PeopleDto { hidden: boolean; acted: boolean /* the viewer has an activ
 
 - Evidence lists records of the section across versions (old versions marked `onOldVersion`, `contributes: false`), newest first. Summaries describe evidence, never names: "Checked against <source> by a person", "Reviewed by the reviewer agent", "Reviewed by a person". `note` = "Labels follow fixed rules over these records; they are not a score." `changeIt` is derived from the winning rule (e.g. *reviewed* → "A person checks it against its source"; *recheck* → "A page author resolves the re-check"; *error* → "A correction is published"; *not_reviewed* → "A reviewer approves a change that contains it").
 - **Hidden counts** [D-168]: `hidden = !acted && !reveal`; when hidden every count field is `null`. Counts include active and downweighted attestations on the current hash plus purged aggregates (§7.7.7); withdrawn ones never count. Readers see team counts only; names are never returned here (reviewers see names in the queue detail, §7.7.8). `purpose` = "For content quality, not for rating people." `mine` = the viewer's own attestations on any version of the section.
+- **People on a page** [D-253, overrides D-168 for this list]: `PagePeopleDto { path, items: { name, team: string | null, roles: PagePersonRole[], lastAt }[] /* ≤ 100 */, total }`, `PagePersonRole = 'reviewed' | 'edited' | 'source_check' | 'checked' | 'used' | 'useful' | 'discussed'` (display order). Humans only (agents are not listed), one entry per person, newest activity first (`domain/credibility.ts#pagePeople`). Sources on the path: approvals of published proposals by a person (`reviewed`), submitters of published proposals (`edited`), a person's source checks (`source_check`), attestations except reports on any version, withdrawn ones dropped (`checked`/`used`/`useful`), authors of discussion entries (`discussed`). Not hidden behind the reader's answer. The section *People who rely on it* card keeps team counts (D-168).
 - `can` is computed by the API (§1 rule 2): `recordSourceCheck` (`source_check.record` and not the version's author), `confirm` (`credibility.decide`), `attest`/`report` (human, not the version's author/reviewer per §7.7.6).
 
 #### 7.7.5 Sources, tiers and citations [D-175, D-176]
@@ -1387,6 +1404,24 @@ After a publication is `done`, once per publication: page authors are told it wa
 #### 7.8.9 Settings, stop switch, metrics (D-202, D-211, D-212, D-216)
 
 `GET/PATCH /admin/review-settings` (`admin.settings`): `reviewModel`, `spotCheckRate`, `reminderDays`, `agentEditsHumanPages`, `customTriggers` (replace); defaults cannot be weakened (D-202). `POST /admin/agent/pause { paused, reason? }` (200): while paused the agent records no decision or escalation (`PRECONDITION_FAILED`), queued/running runs end failed `paused`; resuming reconciles every pending proposal (D-211). An `AUTO_PUBLISH` change between boots is audited. Reminders: an open escalation is reminded every `reminderDays` (hourly sweep); reminders never decide (D-212). `GET /ops/agent?days=1..90` (`admin.jobs`): reviews, decided, approved, autoPublished, sentBack, escalated by kind, refusals, by trigger, leftPending, failed, spot checks, reverts, approval error rate (D-216).
+
+### 7.9 Wiki graph (read-only, D-256)
+
+`GET /wiki/graph` — permission `wiki.read` (role reader+ or token scope `read`, like `/wiki/tree`); `?path=<wiki path>&depth=1|2` (optional; `depth` defaults to 1 and is ignored without `path`).
+
+```ts
+interface GraphNodeDto { path: string; title: string; topic: { id: string; name: string };
+  linksOut: number; linksIn: number; unresolved: number }
+interface GraphEdgeDto { source: string; target: string }   // directed: source links to target
+interface GraphDto { nodes: GraphNodeDto[]; edges: GraphEdgeDto[] }
+```
+
+- **Nodes** = every indexed page the caller can read — exactly the page set `/wiki/tree` returns (there is no per-page visibility beyond `wiki.read`); sorted by path (byte order). Titles and topic names as in the tree.
+- **Links** are read from each page's **current** snapshot (status block stripped) by `domain/links.ts#extractPageLinks`: Markdown links and reference links whose URL is relative to the page (`other.md`, `../t/p.md#a`, query/fragment dropped, percent-decoded) or the app route `/wiki/<path>`; wikilinks `[[path]]`, `[[path#anchor|alias]]` resolved like the renderer's `remark-wiki-link` hrefs (§10: wiki-root path, `.md` appended, `validateWikiPath`). Not links: external URLs (any scheme, `//host`), in-page `#anchors`, images, unused definitions, anything in code spans/blocks, paths that leave the wiki root or do not end in `.md`.
+- **Edges** (`domain/links.ts#buildLinkGraph`): one per distinct (source, target); self-links dropped; links to a path that is not a node (never existed, not indexed, or not readable) never become edges and never reveal the target — they only add to the source's `unresolved`. Cycles and mutual links are kept (a mutual link is two edges). Sorted by source, then target. `linksOut`/`linksIn` count distinct visible pages.
+- **Neighbourhood** (`domain/links.ts#graphNeighbourhood`): with `path`, the nodes within `depth` hops following edges in both directions, and the edges among them; node counts stay those of the whole graph.
+- Errors: `path` fails path validation → `400 INVALID_PATH`; `path` is not an indexed page → `404 NOT_FOUND`; `depth` not 1 or 2 → `400 VALIDATION_FAILED`.
+- The service caches extracted links per path and content hash (process memory), so a request parses only pages whose current snapshot changed; an undecodable snapshot contributes no links. Web query key `['wiki.graph', params]`, invalidated by SSE `page.changed`.
 
 ## 8. State machines
 

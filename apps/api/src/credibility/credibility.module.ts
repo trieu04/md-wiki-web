@@ -1,9 +1,4 @@
-import {
-  Inject,
-  Module,
-  type OnApplicationBootstrap,
-  type OnModuleDestroy,
-} from '@nestjs/common';
+import { Inject, Module, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import { logger } from '../common/request-id.middleware.js';
 import { DiscussionsModule } from '../discussions/discussions.module.js';
 import { QueueModule } from '../jobs/jobs.module.js';
@@ -11,11 +6,13 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { WikiModule } from '../wiki/wiki.module.js';
 import { AttestationsService } from './attestations.service.js';
+import { BallotsService } from './ballots.service.js';
 import {
   CredibilityAdminController,
   CredibilityQueueController,
   EvidenceController,
   MeCredibilityController,
+  PagePeopleController,
   ReaderActionsController,
   SectionsController,
 } from './credibility.controller.js';
@@ -44,6 +41,7 @@ const DAILY_JOBS = ['copy_candidates', 'relation_candidates', 'credibility_score
   controllers: [
     EvidenceController,
     SectionsController,
+    PagePeopleController,
     ReaderActionsController,
     MeCredibilityController,
     CredibilityQueueController,
@@ -53,6 +51,7 @@ const DAILY_JOBS = ['copy_candidates', 'relation_candidates', 'credibility_score
     CredibilityCore,
     EvidenceService,
     AttestationsService,
+    BallotsService,
     QueueService,
     CredibilityGates,
     CredibilityMaintenance,
@@ -95,9 +94,9 @@ export class CredibilityModule implements OnApplicationBootstrap, OnModuleDestro
     let day = 0;
     const jobs = () => {
       const weekly = day++ % 7 === 0;
-      void this.jobs.scheduled(DAILY_JOBS, 'daily').then(() =>
-        weekly ? this.jobs.scheduled(['retraction_check'], 'weekly') : undefined,
-      );
+      void this.jobs
+        .scheduled(DAILY_JOBS, 'daily')
+        .then(() => (weekly ? this.jobs.scheduled(['retraction_check'], 'weekly') : undefined));
     };
     const firstJobs = setTimeout(jobs, FIRST_JOBS_MS);
     const dailyJobs = setInterval(jobs, DAY_MS);

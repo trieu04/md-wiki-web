@@ -63,7 +63,10 @@ export class CredibilitySignalsAdapter implements CredibilitySignals {
             select: { anchor: true, sectionHash: true },
           })
         : Promise.resolve([]),
-      tx.proposal.findUniqueOrThrow({ where: { id: p.id }, select: { base: true, proposed: true } }),
+      tx.proposal.findUniqueOrThrow({
+        where: { id: p.id },
+        select: { base: true, proposed: true },
+      }),
       tx.credibilityEdge.count({
         where: {
           kind: 'contradicts',
@@ -73,7 +76,11 @@ export class CredibilitySignalsAdapter implements CredibilitySignals {
     ]);
     const labels = sections.length
       ? await this.core.labels.forSections(
-          sections.map((s) => ({ path: p.targetPath, anchor: s.anchor, sectionHash: s.sectionHash })),
+          sections.map((s) => ({
+            path: p.targetPath,
+            anchor: s.anchor,
+            sectionHash: s.sectionHash,
+          })),
           tx,
         )
       : [];
@@ -163,7 +170,11 @@ export class CredibilityCheckItems implements InboxCheckItems {
     const closed = new Set(
       (
         await this.db.credibilityResolution.findMany({
-          where: { subjectType: 'flag', subjectId: { in: flags.map((f) => f.id) }, outcome: { in: CLOSING } },
+          where: {
+            subjectType: 'flag',
+            subjectId: { in: flags.map((f) => f.id) },
+            outcome: { in: CLOSING },
+          },
           select: { subjectId: true },
         })
       ).map((r) => r.subjectId),

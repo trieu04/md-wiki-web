@@ -9,7 +9,8 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { useApi } from '../../lib/api';
+import { apiData, useApi } from '../../lib/api';
+import { queryKeys } from '../../lib/query-keys';
 import { useSession } from '../../lib/session';
 import { messageForError } from '../../lib/error-copy';
 import { Button } from '../../ui/Button';
@@ -21,12 +22,14 @@ import { Table } from '../../ui/Table';
 import { TopBar, type TopBarProps } from '../../ui/TopBar';
 import { TrustIcon } from '../../ui/TrustIcon';
 import { askHref } from '../discussions/model';
+import { buildPageTree } from '../navigation/model';
+import { PageTree } from '../navigation/PageTree';
 import { MarkdownPageContent } from '../markdown/MarkdownPageContent';
 import type { PageDto } from '../markdown/model';
 import { pageQueryOptions } from '../markdown/page-query';
 import { citedChoices, type TrustMode } from '../trust/model';
 import { TrustDrawer } from '../trust/TrustDrawer';
-import { FollowButton, PageFeedback, PageRail, SectionActions } from './PageTrust';
+import { FollowButton, PageRail, SectionActions } from './PageTrust';
 import {
   canSuggest,
   sectionFor,
@@ -34,12 +37,10 @@ import {
   historyModel,
   pageArticleModel,
   pageHeaderModel,
-  topicModel,
   type PageArticleModel,
   type PageHeaderModel,
-  type TopicModel,
 } from './model';
-import { historyQueryOptions, topicQueryOptions } from './queries';
+import { historyQueryOptions } from './queries';
 
 const articleClass =
   'flex min-w-0 max-w-article flex-reading-content flex-col gap-22px rounded-12 border border-edge bg-surface px-40px pt-28px pb-36px';
@@ -77,48 +78,27 @@ function QueryError({
   );
 }
 
-function TopicLinks({ page }: { page: PageDto }) {
-  const topic = useQuery(topicQueryOptions(useApi(), page.topic.id));
-  if (topic.isPending) return <Card title={page.topic.name} state={{ type: 'loading' }} />;
-  if (topic.isError)
+/** The whole wiki as a tree beside the page (D-255); the page stays readable if it fails. */
+function WikiTree({ page }: { page: PageDto }) {
+  const api = useApi();
+  const tree = useQuery({
+    queryKey: queryKeys.tree,
+    queryFn: async ({ signal }) => apiData(await api.GET('/api/v1/wiki/tree', { signal })),
+  });
+  const topics = useMemo(() => (tree.data ? buildPageTree(tree.data) : []), [tree.data]);
+  if (tree.isPending) return <Card title="Wiki pages" state={{ type: 'loading' }} />;
+  if (tree.isError)
     return (
       <QueryError
-        title="Could not load pages in this topic."
-        error={topic.error}
-        retry={() => void topic.refetch()}
-        busy={topic.isFetching}
+        title="Could not load the wiki pages."
+        error={tree.error}
+        retry={() => void tree.refetch()}
+        busy={tree.isFetching}
       />
     );
-  return <TopicList model={topicModel(page, topic.data)} />;
-}
-
-function TopicList({ model }: { model: TopicModel }) {
-  if (!model.links.length)
-    return (
-      <Card
-        title={model.title}
-        header
-        state={{ type: 'empty', message: 'No pages in this topic.' }}
-      />
-    );
-  return (
-    <div className="flex flex-col gap-2px">
-      <h2 className={navHeadingClass}>{model.title}</h2>
-      {model.links.map(({ href, title, label, current, ariaLabel }) => (
-        <Link
-          key={href}
-          to={href}
-          aria-label={ariaLabel}
-          aria-current={current}
-          className={`${rowClass} font-nav`}
-          activeOptions={{ exact: true }}
-        >
-          <TrustIcon label={label} size={12} />
-          <span>{title}</span>
-        </Link>
-      ))}
-    </div>
-  );
+  if (!topics.length)
+    return <Card title="Wiki pages" header state={{ type: 'empty', message: 'No pages yet.' }} />;
+  return <PageTree key={page.path} topics={topics} currentPath={page.path} />;
 }
 
 function sectionTarget(anchor: string) {
@@ -317,10 +297,10 @@ function ReadingPage({
   return (
     <>
       <nav
-        aria-label={history ? 'Pages in this topic' : 'Pages and contents'}
+        aria-label={history ? 'Wiki pages' : 'Pages and contents'}
         className="flex min-w-0 max-w-page-nav grow basis-workspace-nav flex-col gap-20px text-13 wrap-anywhere"
       >
-        <TopicLinks page={page} />
+        <WikiTree page={page} />
         {!!article?.links.length && <Contents links={article.links} selected={selected} />}
       </nav>
       <article
@@ -360,7 +340,6 @@ function ReadingPage({
                 }
               />
             )}
-            {signedIn && !article.empty && <PageFeedback key={page.versionLabel} page={page} />}
           </>
         ) : (
           <>

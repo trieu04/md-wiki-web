@@ -1,33 +1,21 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { labelMeta } from '@md-wiki/domain';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useApi } from '../../lib/api';
 import { messageForError } from '../../lib/error-copy';
 import { Button } from '../../ui/Button';
-import { PillToggle } from '../../ui/PillToggle';
+import { statusTones } from '../../ui/StatusDot';
 import { TrustIcon } from '../../ui/TrustIcon';
+import { askHref, pageTopicRow } from '../discussions/model';
+import { LocalGraphCard } from '../graph/LocalGraphCard';
 import { userInitials } from '../navigation/model';
 import type { PageDto } from '../markdown/model';
-import {
-  FEEDBACK_ANSWERS,
-  activeUseful,
-  feedbackQuestion,
-  peopleText,
-  usefulInput,
-  whyModel,
-  type FeedbackAnswer,
-  type SectionTarget,
-  type TrustMode,
-} from '../trust/model';
-import {
-  followsQueryOptions,
-  peopleQueryOptions,
-  useFollowMutations,
-  usePageFeedback,
-  useTrustMutations,
-  whyQueryOptions,
-} from '../trust/queries';
-import { isFollowing } from './model';
+import { whyModel, type SectionTarget, type TrustMode } from '../trust/model';
+import { followsQueryOptions, useFollowMutations, whyQueryOptions } from '../trust/queries';
+import { ballotInput, ballotsModel, type BallotVote } from '../ballots/model';
+import { ballotsQueryOptions, useBallotMutations } from '../ballots/queries';
+import { isFollowing, pagePeopleModel } from './model';
+import { pagePeopleQueryOptions, pageTopicsQueryOptions } from './queries';
 
 const cardClass = 'flex flex-col gap-10px rounded-12 border border-edge bg-surface px-18px py-16px';
 const chipClass =
@@ -55,23 +43,31 @@ export function FollowButton({ path }: { path: string }) {
   );
 }
 
-/** *This section:* row under the selected section (F-03). */
+/** *This section:* row under the selected section (F-03; Trust labels v2, D-254). */
 export function SectionActions({
   section,
   onOpen,
-  sawCounts,
 }: {
   section: SectionTarget;
   onOpen: (mode: Exclude<TrustMode, 'why'>, trigger: HTMLElement, quote: string) => void;
   sawCounts: boolean;
 }) {
-  const people = useQuery(peopleQueryOptions(useApi(), section.path, section.anchor, false));
-  const { attest, withdraw } = useTrustMutations(section.path);
-  const useful = activeUseful(people.data);
-  const error = attest.error ?? withdraw.error;
-  const open = (mode: Exclude<TrustMode, 'why'>) => (event: { currentTarget: HTMLElement }) => {
+  const ballots = useQuery(ballotsQueryOptions(useApi(), section.path, section.anchor));
+  const { vote, withdraw } = useBallotMutations(section.path);
+  const model = ballots.data && ballotsModel(ballots.data);
+  const [draft, setDraft] = useState<BallotVote | null>(null);
+  const [reason, setReason] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const error = vote.error ?? withdraw.error;
+  const busy = vote.isPending || withdraw.isPending;
+  const start = (v: BallotVote) => () => {
+    setDraft(v);
+    setReason('');
+    setFormError(null);
+  };
+  const report = (event: { currentTarget: HTMLElement }) => {
     const selection = globalThis.getSelection()?.toString().trim() ?? '';
-    onOpen(mode, event.currentTarget, selection.slice(0, 2000));
+    onOpen('report', event.currentTarget, selection.slice(0, 2000));
   };
   return (
     <div className="flex flex-col gap-6px pt-4px font-ui">
@@ -81,30 +77,166 @@ export function SectionActions({
         className="flex flex-wrap items-center gap-6px text-13"
       >
         <span className="mr-4px text-muted">This section:</span>
-        <button
-          type="button"
-          className={chipClass}
-          aria-pressed={!!useful}
-          disabled={attest.isPending || withdraw.isPending || people.isPending}
-          onClick={() => {
-            if (useful) withdraw.mutate(useful.id);
-            else attest.mutate(usefulInput(section, sawCounts));
-          }}
-        >
-          Useful
-        </button>
-        <button type="button" className={chipClass} onClick={open('check')}>
-          I checked a source
-        </button>
-        <button type="button" className={chipClass} onClick={open('use')}>
-          I used it in practice
-        </button>
-        <button type="button" className={chipClass} onClick={open('report')}>
+        {model?.canVote !== false && (
+          <>
+            <button
+              type="button"
+              className={chipClass}
+              aria-pressed={draft === 'confirm' || model?.mine?.vote === 'confirm'}
+              disabled={busy || ballots.isPending}
+              onClick={start('confirm')}
+            >
+              Confirm
+            </button>
+            <button
+              type="button"
+              className={chipClass}
+              aria-pressed={draft === 'reject' || model?.mine?.vote === 'reject'}
+              disabled={busy || ballots.isPending}
+              onClick={start('reject')}
+            >
+              Reject
+            </button>
+          </>
+        )}
+        <button type="button" className={chipClass} onClick={report}>
           Report a problem
         </button>
+        {model?.mine && !draft && (
+          <span className="text-12 text-muted">
+            {model.mine.text}
+            {model.mine.withdrawId && (
+              <>
+                {' · '}
+                <button
+                  type="button"
+                  className="text-accent underline"
+                  disabled={busy}
+                  onClick={() => {
+                    if (model.mine?.withdrawId) withdraw.mutate(model.mine.withdrawId);
+                  }}
+                >
+                  Withdraw
+                </button>
+              </>
+            )}
+          </span>
+        )}
+        {model?.canVote === false && (
+          <span className="text-12 text-muted">
+            You proposed this version, so others confirm it.
+          </span>
+        )}
       </div>
+      {draft && (
+        <form
+          className="flex flex-col gap-6px rounded-10 border border-edge bg-surface px-12px py-10px"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const checked = ballotInput(section, draft, reason);
+            if (!checked.ok) {
+              setFormError(checked.error);
+              return;
+            }
+            vote.mutate(checked.input, {
+              onSuccess: () => {
+                setDraft(null);
+              },
+            });
+          }}
+        >
+          <label className="flex flex-col gap-4px text-13">
+            <span className="font-semibold">
+              {draft === 'confirm'
+                ? 'Why do you confirm this section?'
+                : 'Why do you reject this section?'}
+            </span>
+            <textarea
+              className="min-h-64px rounded-7 border border-control px-8px py-6px text-13"
+              value={reason}
+              maxLength={2000}
+              aria-invalid={!!formError}
+              onChange={(event) => {
+                setReason(event.target.value);
+              }}
+            />
+          </label>
+          <span className="text-12 text-muted">
+            Your name and reason are shown with your vote. You can change it later.
+          </span>
+          {formError && <p className="text-12 text-trust-error-fg">{formError}</p>}
+          <div className="flex gap-8px">
+            <Button type="submit" loading={vote.isPending}>
+              {draft === 'confirm' ? 'Confirm' : 'Reject'}
+            </Button>
+            <Button
+              variant="secondary"
+              type="button"
+              onClick={() => {
+                setDraft(null);
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
       {error && <p className="text-12 text-trust-error-fg">{messageForError(error)}</p>}
     </div>
+  );
+}
+
+/** Every person's vote on the selected section, with names and reasons (D-254). */
+function BallotsCard({ section }: { section: SectionTarget }) {
+  const query = useQuery(ballotsQueryOptions(useApi(), section.path, section.anchor));
+  const model = query.data && ballotsModel(query.data);
+  return (
+    <section aria-label="Confirmations" className={cardClass}>
+      <h2 className="text-15 font-bold">Confirmations</h2>
+      {query.isPending ? (
+        <p className="text-13 text-muted">Loading…</p>
+      ) : query.isError ? (
+        <p className="text-13 text-trust-error-fg">{messageForError(query.error)}</p>
+      ) : (
+        model && (
+          <>
+            <span className="text-13 text-secondary" aria-live="polite">
+              {model.summary}
+              {model.items.length > 0 && <span className="text-muted"> · {model.net}</span>}
+            </span>
+            {model.items.length > 0 && (
+              <ul className="flex flex-col gap-10px">
+                {model.items.map((item) => (
+                  <li key={item.key} className="flex items-start gap-10px">
+                    <Avatar name={item.name} />
+                    <span className="flex min-w-0 flex-col">
+                      <span>
+                        {item.name}
+                        {item.team && <span className="text-muted"> · {item.team}</span>}
+                      </span>
+                      <span
+                        className={`text-12 font-semibold ${item.vote === 'confirm' ? 'text-trust-checked-fg' : 'text-trust-error-fg'}`}
+                      >
+                        {item.voteText}
+                        {item.how && <span className="font-normal text-muted"> · {item.how}</span>}
+                        <span className="font-normal text-muted">
+                          {' · '}
+                          <time dateTime={item.at}>{item.when}</time>
+                        </span>
+                      </span>
+                      {item.reason && <span className="text-13 wrap-anywhere">{item.reason}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <span className="text-12 text-muted">
+              Label = confirms − rejects: above zero is Confirmed, below zero is Under re-check.
+            </span>
+          </>
+        )
+      )}
+    </section>
   );
 }
 
@@ -167,37 +299,117 @@ function WhyCard({
   );
 }
 
-function PeopleCard({
-  section,
-  revealed,
-  onReveal,
-}: {
-  section: SectionTarget;
-  revealed: boolean;
-  onReveal: (revealed: boolean) => void;
-}) {
-  const people = useQuery(peopleQueryOptions(useApi(), section.path, section.anchor, revealed));
-  const acted = people.data?.acted ?? false;
+function Avatar({ name }: { name: string }) {
   return (
-    <section aria-label="People who rely on it" className={cardClass}>
-      <h2 className="text-15 font-bold">People who rely on it</h2>
-      <span className="text-13 text-secondary" aria-live="polite">
-        {people.isError ? messageForError(people.error) : peopleText(people.data)}
-      </span>
-      {!acted && (
-        <Button
-          variant="link"
-          className="self-start"
-          onClick={() => {
-            onReveal(!revealed);
-          }}
-        >
-          {revealed ? 'Hide' : 'Show anyway'}
-        </Button>
+    <span
+      aria-hidden="true"
+      className="inline-flex size-28px shrink-0 items-center justify-center rounded-14 bg-avatar text-11 font-semibold text-accent-hover"
+    >
+      {userInitials(name)}
+    </span>
+  );
+}
+
+/** *People on this page* (D-253): who reviewed, edited, checked, used or discussed it, by name. */
+function PagePeopleCard({ path }: { path: string }) {
+  const query = useQuery(pagePeopleQueryOptions(useApi(), path));
+  const model = useMemo(() => query.data && pagePeopleModel(query.data), [query.data]);
+  return (
+    <section aria-label="People on this page" className={cardClass}>
+      <h2 className="text-15 font-bold">People on this page</h2>
+      {query.isPending ? (
+        <p className="text-13 text-muted">Loading…</p>
+      ) : query.isError ? (
+        <p className="text-13 text-trust-error-fg">{messageForError(query.error)}</p>
+      ) : model?.people.length ? (
+        <>
+          <ul className="flex flex-col gap-10px">
+            {model.people.map((person) => (
+              <li key={person.key} className="flex items-start gap-10px">
+                <Avatar name={person.name} />
+                <span className="flex min-w-0 flex-col">
+                  <span>
+                    {person.name}
+                    {person.team && <span className="text-muted"> · {person.team}</span>}
+                  </span>
+                  <span className="text-12 text-muted">
+                    {person.roles} · <time dateTime={person.lastAt}>{person.last}</time>
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {model.more && <span className="text-12 text-muted">{model.more}</span>}
+        </>
+      ) : (
+        <p className="text-13 text-muted">
+          Nobody has reviewed, checked or discussed this page yet.
+        </p>
       )}
-      <span className="text-12 text-muted">
-        Shown as team counts, never names. For content quality only, not to rate people.
-      </span>
+    </section>
+  );
+}
+
+/** *Discussions* on the page (D-253): open and closed topics, newest activity first. */
+function PageTopicsCard({ path }: { path: string }) {
+  const query = useInfiniteQuery(pageTopicsQueryOptions(useApi(), path));
+  const rows = useMemo(() => {
+    const now = new Date();
+    return (query.data?.pages ?? []).flatMap((page) =>
+      page.items.map((item) => pageTopicRow(item, now)),
+    );
+  }, [query.data]);
+  const total = query.data?.pages[0]?.counts.all;
+  return (
+    <section aria-label="Discussions" className={cardClass}>
+      <h2 className="text-15 font-bold">
+        Discussions{total ? <span className="font-normal text-muted"> · {total}</span> : null}
+      </h2>
+      {query.isPending ? (
+        <p className="text-13 text-muted">Loading…</p>
+      ) : query.isError && !query.data ? (
+        <p className="text-13 text-trust-error-fg">{messageForError(query.error)}</p>
+      ) : rows.length ? (
+        <ul className="flex flex-col">
+          {rows.map((row) => (
+            <li key={row.id} className="border-b border-row py-8px first:pt-0 last:border-b-0">
+              <a
+                href={row.href}
+                className="flex flex-col gap-2px text-primary no-underline hover:text-accent-hover"
+              >
+                <span className="font-semibold wrap-anywhere">{row.title}</span>
+                <span className="flex flex-wrap items-center gap-x-8px text-12 text-muted">
+                  <span className="inline-flex items-center gap-6px">
+                    <span
+                      aria-hidden="true"
+                      className={`size-8px rounded-4 ${statusTones[row.tone]}`}
+                    />
+                    {row.status}
+                  </span>
+                  <span className="wrap-anywhere">{row.where}</span>
+                  <span>{row.meta}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-13 text-muted">No discussions on this page yet.</p>
+      )}
+      <div className="flex flex-wrap items-center gap-12px">
+        {query.hasNextPage && (
+          <Button
+            variant="link"
+            loading={query.isFetchingNextPage}
+            onClick={() => void query.fetchNextPage()}
+          >
+            Show more
+          </Button>
+        )}
+        <a className="text-13" href={askHref({ path })}>
+          Ask a question
+        </a>
+      </div>
     </section>
   );
 }
@@ -234,8 +446,6 @@ function MaintainersCard({ page }: { page: PageDto }) {
 export function PageRail({
   page,
   section,
-  revealed,
-  onReveal,
   onFull,
 }: {
   page: PageDto;
@@ -250,53 +460,11 @@ export function PageRail({
       className="flex min-w-0 max-w-rail-page grow basis-rail-page flex-col gap-14px"
     >
       {section && <WhyCard key={section.anchor} section={section} onFull={onFull} />}
-      {section && (
-        <PeopleCard
-          key={`people:${section.anchor}`}
-          section={section}
-          revealed={revealed}
-          onReveal={onReveal}
-        />
-      )}
+      {section && <BallotsCard key={`ballots:${section.anchor}`} section={section} />}
+      <LocalGraphCard path={page.path} />
       <MaintainersCard page={page} />
+      <PagePeopleCard path={page.path} />
+      <PageTopicsCard path={page.path} />
     </aside>
-  );
-}
-
-/** *Did this page help with your work?* (F-03, §7.7.6): one answer per version. */
-export function PageFeedback({ page }: { page: PageDto }) {
-  const feedback = usePageFeedback();
-  const [answer, setAnswer] = useState<FeedbackAnswer | null>(null);
-  return (
-    <section
-      aria-label="Feedback on this page"
-      className="flex flex-wrap items-center justify-between gap-x-16px gap-y-10px rounded-10 bg-canvas px-16px py-14px font-ui"
-    >
-      <span className="font-semibold" aria-live="polite">
-        {feedback.error ? messageForError(feedback.error) : feedbackQuestion(answer)}
-      </span>
-      <div role="group" aria-label="Did this page help?" className="flex gap-6px">
-        {FEEDBACK_ANSWERS.map((option) => (
-          <PillToggle
-            key={option.value}
-            size="sort"
-            pressed={answer === option.value}
-            disabled={feedback.isPending}
-            onClick={() => {
-              feedback.mutate(
-                { path: page.path, versionLabel: page.versionLabel, answer: option.value },
-                {
-                  onSuccess: () => {
-                    setAnswer(option.value);
-                  },
-                },
-              );
-            }}
-          >
-            {option.label}
-          </PillToggle>
-        ))}
-      </div>
-    </section>
   );
 }

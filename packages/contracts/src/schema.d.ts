@@ -308,6 +308,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ballots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReaderActionsController_vote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/context": {
         parameters: {
             query?: never;
@@ -1284,6 +1300,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sections/{path}/{anchor}/ballots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SectionsController_ballotList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sections/{path}/{anchor}/people": {
         parameters: {
             query?: never;
@@ -1444,6 +1476,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wiki/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WikiReadController_graph"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wiki/pages/{path}": {
         parameters: {
             query?: never;
@@ -1468,6 +1516,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["WikiReadController_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wiki/pages/{path}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PagePeopleController_people"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1775,7 +1839,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "useful" | "checked" | "used" | "report";
+            kind: "useful" | "checked" | "used" | "confirm" | "reject" | "report";
             note: string | null;
             outcomeReason: string | null;
             pageTitle: string;
@@ -1828,6 +1892,40 @@ export interface components {
         AuditPageDto: {
             items: components["schemas"]["AuditEventDto"][];
             nextCursor: string | null;
+        };
+        BallotInput: {
+            anchor: string;
+            path: string;
+            reason: string;
+            sectionHash: string;
+            /** @enum {string} */
+            vote: "confirm" | "reject";
+        };
+        BallotItemDto: {
+            /** Format: date-time */
+            at: string;
+            id: string;
+            mine: boolean;
+            name: string;
+            reason: string;
+            /** @enum {string} */
+            source: "ballot" | "approval" | "source_check" | "owner_confirmation";
+            team: string | null;
+            /** @enum {string} */
+            vote: "confirm" | "reject";
+        };
+        BallotResultDto: {
+            ballots: components["schemas"]["BallotsDto"];
+            label: components["schemas"]["LabelDto"];
+        };
+        BallotsDto: {
+            canVote: boolean;
+            confirms: number;
+            items: components["schemas"]["BallotItemDto"][];
+            mine: components["schemas"]["BallotItemDto"] | null;
+            net: number;
+            rejects: number;
+            sectionHash: string;
         };
         BaseRefInput: {
             sha256: string;
@@ -2461,6 +2559,22 @@ export interface components {
             runDate: string;
             runRecord: string;
         };
+        GraphDto: {
+            edges: components["schemas"]["GraphEdgeDto"][];
+            nodes: components["schemas"]["GraphNodeDto"][];
+        };
+        GraphEdgeDto: {
+            source: string;
+            target: string;
+        };
+        GraphNodeDto: {
+            linksIn: number;
+            linksOut: number;
+            path: string;
+            title: string;
+            topic: components["schemas"]["TopicDto"];
+            unresolved: number;
+        };
         HealthDto: {
             /** @enum {string} */
             db: "ok" | "down";
@@ -2599,6 +2713,7 @@ export interface components {
         /** @enum {string} */
         JobTrigger: "dev" | "submit" | "rerun" | "self_check" | "after_check" | "returned" | "resumed" | "manual" | "weekly" | "daily" | "internal";
         LabelDto: {
+            confirmedBy?: number;
             /** @enum {string} */
             label: "checked" | "reviewed" | "not_reviewed" | "recheck" | "error";
             reason: string | null;
@@ -2808,6 +2923,18 @@ export interface components {
                 recheck: number;
                 reviewed: number;
             };
+        };
+        PagePeopleDto: {
+            items: components["schemas"]["PagePersonDto"][];
+            path: string;
+            total: number;
+        };
+        PagePersonDto: {
+            /** Format: date-time */
+            lastAt: string;
+            name: string;
+            roles: ("reviewed" | "edited" | "confirmed" | "rejected" | "source_check" | "checked" | "used" | "useful" | "discussed")[];
+            team: string | null;
         };
         PageSummaryDto: {
             pageLabel: components["schemas"]["PageLabelDto"];
@@ -4957,6 +5084,74 @@ export interface operations {
             };
             /** @description ACCOUNT_DISABLED */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    ReaderActionsController_vote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BallotInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BallotResultDto"];
+                };
+            };
+            /** @description INVALID_PATH | VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description FORBIDDEN | ACCOUNT_DISABLED | CSRF_INVALID */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description SECTION_CHANGED | ALREADY_EXISTS */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8919,6 +9114,65 @@ export interface operations {
             };
         };
     };
+    SectionsController_ballotList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                anchor: string;
+                /** @description URL-encoded wiki path */
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BallotsDto"];
+                };
+            };
+            /** @description INVALID_PATH | VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description FORBIDDEN | ACCOUNT_DISABLED | CSRF_INVALID */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
     SectionsController_people: {
         parameters: {
             query?: {
@@ -9677,6 +9931,64 @@ export interface operations {
             };
         };
     };
+    WikiReadController_graph: {
+        parameters: {
+            query?: {
+                depth?: number;
+                path?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphDto"];
+                };
+            };
+            /** @description INVALID_PATH | VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description FORBIDDEN | ACCOUNT_DISABLED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
     WikiReadController_page: {
         parameters: {
             query?: never;
@@ -9787,6 +10099,55 @@ export interface operations {
             };
             /** @description NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    PagePeopleController_people: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description URL-encoded wiki path */
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagePeopleDto"];
+                };
+            };
+            /** @description INVALID_PATH */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description FORBIDDEN | ACCOUNT_DISABLED | CSRF_INVALID */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

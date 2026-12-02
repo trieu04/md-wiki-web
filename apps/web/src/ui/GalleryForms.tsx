@@ -153,14 +153,14 @@ export function FormExamples() {
       </Example>
       <Example id="Checkbox/checked">
         <Checkbox
-          label="Checked against source"
+          label="Confirmed"
           icon={<TrustIcon label="checked" />}
           count={12}
           defaultChecked
         />
       </Example>
       <Example id="Checkbox/unchecked">
-        <Checkbox label="Checked against source" icon={<TrustIcon label="checked" />} count={12} />
+        <Checkbox label="Confirmed" icon={<TrustIcon label="checked" />} count={12} />
       </Example>
       <Example id="Radio/filter">
         <fieldset className="flex flex-col gap-8px">

@@ -20,12 +20,15 @@ import {
 } from 'class-validator';
 import {
   ATTEST_KINDS,
+  BALLOT_REASON_MAX,
+  BALLOT_VOTES,
   CHECK_RESULTS,
   EDGE_KINDS,
   FEEDBACK_ANSWERS,
   GATE_CAPABILITIES,
   INVALIDATION_KINDS,
   LABEL_ORDER,
+  PAGE_PERSON_ROLES,
   QUEUE_TYPES,
   REPORT_KINDS,
   SOURCE_CHECK_RESULTS,
@@ -93,13 +96,34 @@ export class SourceCheckInput extends SectionRefInput {
   @IsString()
   @MaxLength(200)
   sourceTitle?: string;
-  @ApiProperty({ enum: SOURCE_CHECK_RESULTS }) @IsIn(SOURCE_CHECK_RESULTS) result!: (typeof SOURCE_CHECK_RESULTS)[number];
-  @ApiPropertyOptional({ type: String, maxLength: 4000 }) @IsOptional() @IsString() @MaxLength(4000) excerpt?: string;
-  @ApiPropertyOptional({ type: String, maxLength: 200 }) @IsOptional() @IsString() @MaxLength(200) location?: string;
+  @ApiProperty({ enum: SOURCE_CHECK_RESULTS })
+  @IsIn(SOURCE_CHECK_RESULTS)
+  result!: (typeof SOURCE_CHECK_RESULTS)[number];
+  @ApiPropertyOptional({ type: String, maxLength: 4000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  excerpt?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 200 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  location?: string;
   @ApiPropertyOptional({ type: Boolean }) @IsOptional() @IsBoolean() comparedNumbers?: boolean;
-  @ApiPropertyOptional({ type: String, maxLength: 2000 }) @IsOptional() @IsString() @MaxLength(2000) note?: string;
-  @ApiPropertyOptional({ type: String }) @IsOptional() @IsString() @MaxLength(200) proposalSlug?: string;
-  @ApiPropertyOptional({ type: String, format: 'uuid' }) @IsOptional() @IsUUID() sourceSnapshotId?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 2000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string;
+  @ApiPropertyOptional({ type: String })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  proposalSlug?: string;
+  @ApiPropertyOptional({ type: String, format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  sourceSnapshotId?: string;
 }
 export class OwnerConfirmationInput extends SectionRefInput {
   @ApiProperty({ type: String, minLength: 1, maxLength: 2000 })
@@ -125,7 +149,10 @@ export class PeopleInput {
 }
 export class SourceWarningsInput {
   @ApiProperty({ type: String }) @IsString() @MaxLength(200) path!: string;
-  @ApiProperty({ type: String, maxLength: 1_048_576 }) @IsString() @MaxLength(1_048_576) content!: string;
+  @ApiProperty({ type: String, maxLength: 1_048_576 })
+  @IsString()
+  @MaxLength(1_048_576)
+  content!: string;
 }
 
 class CheckedSourceInput {
@@ -147,18 +174,28 @@ class CheckedDetailsInput {
   @IsString()
   @Length(1, 200)
   location!: string;
-  @ApiProperty({ enum: CHECK_RESULTS }) @IsIn(CHECK_RESULTS) result!: (typeof CHECK_RESULTS)[number];
+  @ApiProperty({ enum: CHECK_RESULTS })
+  @IsIn(CHECK_RESULTS)
+  result!: (typeof CHECK_RESULTS)[number];
   @ApiProperty({ type: Boolean }) @IsBoolean() comparedNumbers!: boolean;
 }
 class UsedDetailsInput {
   @ApiProperty({ enum: USE_KINDS }) @IsIn(USE_KINDS) use!: (typeof USE_KINDS)[number];
   @ApiProperty({ enum: WORKED }) @IsIn(WORKED) worked!: (typeof WORKED)[number];
-  @ApiPropertyOptional({ type: String, maxLength: 2000 }) @IsOptional() @IsString() @MaxLength(2000) change?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 2000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  change?: string;
 }
 export class AttestationInput extends SectionRefInput {
   @ApiProperty({ enum: ATTEST_KINDS }) @IsIn(ATTEST_KINDS) kind!: (typeof ATTEST_KINDS)[number];
   @ApiProperty({ type: Boolean }) @IsBoolean() sawCounts!: boolean;
-  @ApiPropertyOptional({ type: String, maxLength: 2000 }) @IsOptional() @IsString() @MaxLength(2000) note?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 2000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string;
   @ApiPropertyOptional({ type: CheckedDetailsInput })
   @IsOptional()
   @IsObject()
@@ -174,14 +211,30 @@ export class AttestationInput extends SectionRefInput {
 }
 export class ReportInput extends SectionRefInput {
   @ApiProperty({ enum: REPORT_KINDS }) @IsIn(REPORT_KINDS) kind!: (typeof REPORT_KINDS)[number];
-  @ApiPropertyOptional({ type: String, maxLength: 2000 }) @IsOptional() @IsString() @MaxLength(2000) quote?: string;
-  @ApiPropertyOptional({ type: String, maxLength: 4000 }) @IsOptional() @IsString() @MaxLength(4000) suggestion?: string;
-  @ApiPropertyOptional({ type: String, maxLength: 4000 }) @IsOptional() @IsString() @MaxLength(4000) evidence?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 2000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  quote?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 4000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  suggestion?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 4000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  evidence?: string;
   @ApiProperty({ type: Boolean }) @IsBoolean() blocking!: boolean;
   @ApiProperty({ type: Boolean }) @IsBoolean() sawCounts!: boolean;
 }
 export class AttestationWithdrawInput {
-  @ApiPropertyOptional({ type: String, maxLength: 2000 }) @IsOptional() @IsString() @MaxLength(2000) reason?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 2000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  reason?: string;
 }
 export class IdParams {
   @IsUUID() id!: string;
@@ -189,7 +242,9 @@ export class IdParams {
 export class PageFeedbackInput {
   @ApiProperty({ type: String }) @IsString() @MaxLength(200) path!: string;
   @ApiProperty({ type: String }) @IsString() @Length(1, 100) versionLabel!: string;
-  @ApiProperty({ enum: FEEDBACK_ANSWERS }) @IsIn(FEEDBACK_ANSWERS) answer!: (typeof FEEDBACK_ANSWERS)[number];
+  @ApiProperty({ enum: FEEDBACK_ANSWERS })
+  @IsIn(FEEDBACK_ANSWERS)
+  answer!: (typeof FEEDBACK_ANSWERS)[number];
 }
 export class ListInput {
   @IsOptional() @Transform(integer) @IsInt() @Min(1) @Max(100) limit?: number;
@@ -232,10 +287,15 @@ export class EdgeCandidateInput {
   @Type(() => SectionPointInput)
   dst!: SectionPointInput;
   @ApiProperty({ type: Number, minimum: 0, maximum: 1 }) @IsNumber() @Min(0) @Max(1) score!: number;
-  @ApiPropertyOptional({ type: 'object', additionalProperties: true }) @IsOptional() @IsObject() detail?: object;
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true })
+  @IsOptional()
+  @IsObject()
+  detail?: object;
 }
 export class InvalidationInput {
-  @ApiProperty({ enum: INVALIDATION_KINDS }) @IsIn(INVALIDATION_KINDS) kind!: (typeof INVALIDATION_KINDS)[number];
+  @ApiProperty({ enum: INVALIDATION_KINDS })
+  @IsIn(INVALIDATION_KINDS)
+  kind!: (typeof INVALIDATION_KINDS)[number];
   @ApiProperty({ type: String, minLength: 1, maxLength: 500 })
   @Transform(trimmed)
   @IsString()
@@ -255,8 +315,16 @@ export class GateParams {
 }
 export class GateInput {
   @ApiProperty({ type: Boolean }) @IsBoolean() enabled!: boolean;
-  @ApiPropertyOptional({ type: String, maxLength: 300 }) @IsOptional() @IsString() @MaxLength(1000) runRecord?: string;
-  @ApiPropertyOptional({ type: String, format: 'date' }) @IsOptional() @IsString() @MaxLength(20) runDate?: string;
+  @ApiPropertyOptional({ type: String, maxLength: 300 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  runRecord?: string;
+  @ApiPropertyOptional({ type: String, format: 'date' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  runDate?: string;
 }
 
 // ---- responses ----------------------------------------------------------------------------
@@ -281,8 +349,7 @@ export class EvidenceDto {
   @ApiProperty({ enum: ['agent', 'person', 'system'] }) actorKind!: 'agent' | 'person' | 'system';
   @ApiProperty({ type: String }) summary!: string;
   @ApiProperty({ enum: SOURCE_CHECK_RESULTS, nullable: true }) result!:
-    | (typeof SOURCE_CHECK_RESULTS)[number]
-    | null;
+    (typeof SOURCE_CHECK_RESULTS)[number] | null;
   @ApiProperty(nullableString) sourceRef!: string | null;
   @ApiProperty(nullableString) sourceName!: string | null;
   @ApiProperty({ type: Boolean }) valid!: boolean;
@@ -329,7 +396,8 @@ export class AttestationDto {
   @ApiProperty({ type: String }) anchor!: string;
   @ApiProperty(nullableString) sectionTitle!: string | null;
   @ApiProperty({ type: String }) versionLabel!: string;
-  @ApiProperty({ enum: [...ATTEST_KINDS, 'report'] }) kind!: (typeof ATTEST_KINDS)[number] | 'report';
+  @ApiProperty({ enum: [...ATTEST_KINDS, ...BALLOT_VOTES, 'report'] }) kind!:
+    (typeof ATTEST_KINDS)[number] | (typeof BALLOT_VOTES)[number] | 'report';
   @ApiProperty({ type: 'object', additionalProperties: true }) details!: object;
   @ApiProperty({ type: Boolean }) blocking!: boolean;
   @ApiProperty(nullableString) note!: string | null;
@@ -345,9 +413,59 @@ export class PeopleDto {
   @ApiProperty({ type: PeopleCountDto, nullable: true }) checked!: PeopleCountDto | null;
   @ApiProperty({ type: PeopleCountDto, nullable: true }) used!: PeopleCountDto | null;
   @ApiProperty({ type: 'integer', nullable: true }) useful!: number | null;
-  @ApiProperty({ type: OldVersionCountDto, nullable: true }) onOldVersion!: OldVersionCountDto | null;
+  @ApiProperty({ type: OldVersionCountDto, nullable: true })
+  onOldVersion!: OldVersionCountDto | null;
   @ApiProperty({ type: String }) purpose!: string;
   @ApiProperty({ type: [AttestationDto] }) mine!: AttestationDto[];
+}
+class PagePersonDto {
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty(nullableString) team!: string | null;
+  @ApiProperty({ enum: PAGE_PERSON_ROLES, isArray: true })
+  roles!: (typeof PAGE_PERSON_ROLES)[number][];
+  @ApiProperty(timestamp) lastAt!: string;
+}
+/** People who reviewed, edited, checked, used or discussed a page, by name (D-253). */
+export class PagePeopleDto {
+  @ApiProperty({ type: String }) path!: string;
+  @ApiProperty({ type: [PagePersonDto] }) items!: PagePersonDto[];
+  @ApiProperty({ type: 'integer' }) total!: number;
+}
+/** Cast or change a confirm/reject ballot on a section version (D-254). */
+export class BallotInput extends SectionRefInput {
+  @ApiProperty({ enum: BALLOT_VOTES }) @IsIn(BALLOT_VOTES) vote!: (typeof BALLOT_VOTES)[number];
+  @ApiProperty({ type: String, minLength: 1, maxLength: BALLOT_REASON_MAX })
+  @Transform(trimmed)
+  @IsString()
+  @Length(1, BALLOT_REASON_MAX)
+  reason!: string;
+}
+const BALLOT_SOURCES = ['ballot', 'approval', 'source_check', 'owner_confirmation'] as const;
+export class BallotItemDto {
+  /** The attestation id for `source = ballot` (withdraw with `/attestations/{id}/withdraw`), else the record id. */
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty(nullableString) team!: string | null;
+  @ApiProperty({ enum: BALLOT_VOTES }) vote!: (typeof BALLOT_VOTES)[number];
+  @ApiProperty({ enum: BALLOT_SOURCES }) source!: (typeof BALLOT_SOURCES)[number];
+  @ApiProperty({ type: String }) reason!: string;
+  @ApiProperty(timestamp) at!: string;
+  @ApiProperty({ type: Boolean }) mine!: boolean;
+}
+/** Every person's latest vote on the current version of a section, with names (D-254). */
+export class BallotsDto {
+  @ApiProperty({ type: String }) sectionHash!: string;
+  @ApiProperty({ type: 'integer' }) confirms!: number;
+  @ApiProperty({ type: 'integer' }) rejects!: number;
+  @ApiProperty({ type: 'integer' }) net!: number;
+  @ApiProperty({ type: [BallotItemDto] }) items!: BallotItemDto[];
+  @ApiProperty({ type: BallotItemDto, nullable: true }) mine!: BallotItemDto | null;
+  /** Whether the viewer may vote (signed-in human, not the submitter of this version). */
+  @ApiProperty({ type: Boolean }) canVote!: boolean;
+}
+export class BallotResultDto {
+  @ApiProperty({ type: BallotsDto }) ballots!: BallotsDto;
+  @ApiProperty({ type: LabelDto }) label!: LabelDto;
 }
 export class AttestationResultDto {
   @ApiProperty({ type: AttestationDto }) attestation!: AttestationDto;
@@ -457,7 +575,8 @@ export class CredibilityPageDto {
   @ApiProperty({ type: String }) path!: string;
   @ApiProperty({ type: String }) title!: string;
   @ApiProperty({ type: PageLabelDto }) pageLabel!: PageLabelDto;
-  @ApiProperty({ type: OldestUncheckedDto, nullable: true }) oldestUnchecked!: OldestUncheckedDto | null;
+  @ApiProperty({ type: OldestUncheckedDto, nullable: true })
+  oldestUnchecked!: OldestUncheckedDto | null;
   @ApiProperty({ type: 'integer' }) activeReaders30d!: number;
 }
 class TileDto {
@@ -553,13 +672,19 @@ export class MaintenanceDto {
 
 // ---- Phase 9b jobs (system-logic §7.7.12, D-230..D-233) ----------------------------------
 
-const CREDIBILITY_JOBS = ['retraction_check', 'copy_candidates', 'relation_candidates', 'credibility_score'] as const;
+const CREDIBILITY_JOBS = [
+  'retraction_check',
+  'copy_candidates',
+  'relation_candidates',
+  'credibility_score',
+] as const;
 export class CredibilityJobParams {
   @IsIn(CREDIBILITY_JOBS) kind!: (typeof CREDIBILITY_JOBS)[number];
 }
 export class CredibilityJobDto {
   @ApiProperty({ type: String, format: 'uuid' }) jobId!: string;
-  @ApiProperty({ enum: CREDIBILITY_JOBS, enumName: 'CredibilityJobKind' }) kind!: (typeof CREDIBILITY_JOBS)[number];
+  @ApiProperty({ enum: CREDIBILITY_JOBS, enumName: 'CredibilityJobKind' })
+  kind!: (typeof CREDIBILITY_JOBS)[number];
   @ApiProperty({ enum: ['queued', 'running', 'succeeded', 'failed'], enumName: 'JobStatus' })
   status!: 'queued' | 'running' | 'succeeded' | 'failed';
   @ApiProperty({ type: String }) trigger!: string;

@@ -130,8 +130,7 @@ async function qualityDone(proposalId: string) {
     data: { status: 'succeeded', finishedAt: new Date() },
   });
 }
-const settings = (patch: object) =>
-  as(owner).patch('/admin/review-settings', patch).expect(200);
+const settings = (patch: object) => as(owner).patch('/admin/review-settings', patch).expect(200);
 
 beforeAll(async () => {
   database.migrate();
@@ -195,7 +194,10 @@ describe('the reviewer agent (§7.8.2)', () => {
     expect(tokens).toHaveLength(1);
     expect(tokens[0]?.scopes).toEqual(['read', 'discuss', 'review']);
     const s = body<ReviewSettingsDto>(await as(owner).get('/admin/review-settings').expect(200));
-    expect(s).toMatchObject({ reviewModel: 'self_managed', agent: { paused: false, available: true } });
+    expect(s).toMatchObject({
+      reviewModel: 'self_managed',
+      agent: { paused: false, available: true },
+    });
   });
 
   it('is assigned new proposals and owes a review job', async () => {
@@ -231,9 +233,9 @@ describe('mandatory triggers and escalation (§7.8.3–§7.8.5)', () => {
     expect(refused.body).toMatchObject({ code: 'ESCALATION_REQUIRED' });
     const fields = (refused.body as { fields: { code: string }[] }).fields.map((f) => f.code);
     expect(fields).toContain('quality_missing');
-    expect(
-      await db.auditEvent.count({ where: { action: 'agent.refused', subjectId: p.id } }),
-    ).toBe(1);
+    expect(await db.auditEvent.count({ where: { action: 'agent.refused', subjectId: p.id } })).toBe(
+      1,
+    );
 
     const escalated = await as(AGENT_TOKEN)
       .post(`/proposals/${p.slug}/escalations`, {
@@ -262,7 +264,9 @@ describe('mandatory triggers and escalation (§7.8.3–§7.8.5)', () => {
         bundleHash: p.bundleHash,
       })
       .expect(409)
-      .expect((res) => { code(res, 'ALREADY_EXISTS'); });
+      .expect((res) => {
+        code(res, 'ALREADY_EXISTS');
+      });
     code(await decide(p.slug, AGENT_TOKEN), 'NOT_ASSIGNED');
 
     // A human is not bound by the triggers; approving resolves the escalation.
@@ -280,7 +284,9 @@ describe('mandatory triggers and escalation (§7.8.3–§7.8.5)', () => {
         bundleHash: 'f'.repeat(64),
       })
       .expect(409)
-      .expect((res) => { code(res, 'PRECONDITION_FAILED'); });
+      .expect((res) => {
+        code(res, 'PRECONDITION_FAILED');
+      });
     await as(AGENT_TOKEN)
       .post(`/proposals/${p.slug}/escalations`, {
         kind: 'rereview',
@@ -307,7 +313,9 @@ describe('stop switch (D-211)', () => {
         bundleHash: p.bundleHash,
       })
       .expect(409)
-      .expect((res) => { code(res, 'PRECONDITION_FAILED'); });
+      .expect((res) => {
+        code(res, 'PRECONDITION_FAILED');
+      });
     // Resuming restores the agent's right to decide.
     await as(owner).post('/admin/agent/pause', { paused: false }).expect(200);
     expect((await decide(p.slug, AGENT_TOKEN)).status).toBe(201);
@@ -352,7 +360,9 @@ describe('spot checks of agent approvals (§7.8.7)', () => {
     await as(owner)
       .post(`/spot-checks/${id}/outcome`, { outcome: 'passed', reason: 'again' })
       .expect(409)
-      .expect((res) => { code(res, 'PRECONDITION_FAILED'); });
+      .expect((res) => {
+        code(res, 'PRECONDITION_FAILED');
+      });
 
     const metrics = body<AgentMetricsDto>(await as(owner).get('/ops/agent?days=7').expect(200));
     expect(metrics.approved).toBeGreaterThanOrEqual(1);

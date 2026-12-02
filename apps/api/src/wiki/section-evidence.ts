@@ -50,9 +50,22 @@ export interface LoadedEvidence extends SectionEvidence {
   flags: (LoadedRecord & { reason: string; cause: string; depth: number })[];
   /** Flags already resolved (shown in *Why* as closed). */
   closedFlags: (LoadedRecord & { reason: string; cause: string })[];
-  invalidations: { id: string; kind: InvalidationKind; ref: string; time: string; detail: string }[];
-  contradictions: { id: string; time: string; applies: boolean; other: { path: string; anchor: string } }[];
+  invalidations: {
+    id: string;
+    kind: InvalidationKind;
+    ref: string;
+    time: string;
+    detail: string;
+  }[];
+  contradictions: {
+    id: string;
+    time: string;
+    applies: boolean;
+    other: { path: string; anchor: string };
+  }[];
   links: { oldAnchor: string; oldHash: string; at: string }[];
+  /** Active confirm/reject ballots (D-254), withdrawn ones dropped. */
+  ballots: (LoadedRecord & { voterId: string; vote: 'confirm' | 'reject'; reason: string })[];
 }
 
 interface Row {
@@ -77,7 +90,10 @@ export class SectionEvidenceLoader {
     if (!keys.length) return [];
     const paths = [...new Set(keys.map((k) => k.path))];
     const links = (
-      await db.anchorLink.findMany({ where: { path: { in: paths } }, orderBy: { createdAt: 'asc' } })
+      await db.anchorLink.findMany({
+        where: { path: { in: paths } },
+        orderBy: { createdAt: 'asc' },
+      })
     ).map((l) => ({ ...l, at: l.createdAt.toISOString() }));
     // every key the evidence of a requested key may be recorded under
     const owners = new Map<string, SectionKey>();
@@ -94,7 +110,7 @@ export class SectionEvidenceLoader {
     const tuple = Prisma.sql`unnest(${all.map((k) => k.path)}::text[], ${all.map((k) => k.anchor)}::text[], ${all.map((k) => k.sectionHash)}::text[]) AS k(path, anchor, hash)`;
     const on = Prisma.sql`t.path = k.path AND t.anchor = k.anchor AND t."sectionHash" = k.hash`;
 
-    const [checks, confirmations, errors, flags] = await Promise.all([
+    const [checks, confirmations, errors, flags, ballotRows] = await Promise.all([
       db.$queryRaw<
         (Row & {
           checkerKind: ReviewerKind;
@@ -114,6 +130,11 @@ export class SectionEvidenceLoader {
       db.$queryRaw<
         (Row & { reason: string; cause: string; depth: number })[]
       >`SELECT t.* FROM "RecheckFlag" t JOIN ${tuple} ON ${on}`,
+      db.$queryRaw<(Row & { actorId: string; kind: 'confirm' | 'reject'; note: string | null })[]>`
+        SELECT t.id, t.path, t.anchor, t."sectionHash", t."createdAt", t."actorId", t.kind::text AS kind, t.note
+        FROM "Attestation" t JOIN ${tuple} ON ${on}
+        WHERE t.kind IN ('confirm', 'reject')
+          AND NOT EXISTS (SELECT 1 FROM "AttestationEvent" e WHERE e."attestationId" = t.id AND e.status = 'withdrawn')`,
     ]);
     const closedFlagIds = new Set(
       flags.length
@@ -139,21 +160,25 @@ export class SectionEvidenceLoader {
     const cited = new Map<string, string[]>();
     if (retracted.length) {
       const k = Prisma.sql`unnest(${keys.map((x) => x.path)}::text[], ${keys.map((x) => x.anchor)}::text[], ${keys.map((x) => x.sectionHash)}::text[]) AS k(path, anchor, hash)`;
-      const texts = await db.$queryRaw<{ path: string; anchor: string; sectionHash: string; text: string }[]>`
+      const texts = await db.$queryRaw<
+        { path: string; anchor: string; sectionHash: string; text: string }[]
+      >`
         SELECT DISTINCT ON (t.path, t.anchor, t."sectionHash") t.path, t.anchor, t."sectionHash", t.text
         FROM "PageSection" t JOIN ${k} ON ${on}`;
       for (const t of texts) cited.set(sectionKeyOf(t), citedSources(t.text));
     }
-    const refs = [
-      ...new Set([...checks.map((c) => c.sourceRef), ...[...cited.values()].flat()]),
-    ];
+    const refs = [...new Set([...checks.map((c) => c.sourceRef), ...[...cited.values()].flat()])];
     const invalidations = refs.length
       ? await db.invalidationEvent.findMany({ where: { ref: { in: refs } } })
       : [];
     const retractionIds = invalidations.filter((i) => i.kind === 'retraction').map((i) => i.id);
     const cleared = retractionIds.length
       ? await db.credibilityResolution.findMany({
-          where: { subjectType: 'retraction', subjectId: { in: retractionIds }, outcome: 'still_correct' },
+          where: {
+            subjectType: 'retraction',
+            subjectId: { in: retractionIds },
+            outcome: 'still_correct',
+          },
         })
       : [];
 
@@ -164,7 +189,14 @@ export class SectionEvidenceLoader {
           ON t.path = k.path AND t.anchor = k.anchor
         WHERE t."proposalId" IS NULL AND t.status = 'on_hold'`,
       db.$queryRaw<
-        { id: string; srcPath: string; srcAnchor: string; dstPath: string; dstAnchor: string; createdAt: Date }[]
+        {
+          id: string;
+          srcPath: string;
+          srcAnchor: string;
+          dstPath: string;
+          dstAnchor: string;
+          createdAt: Date;
+        }[]
       >`
         SELECT DISTINCT e.id, e."srcPath", e."srcAnchor", e."dstPath", e."dstAnchor", e."createdAt"
         FROM "CredibilityEdge" e JOIN ${anchorPairs}
@@ -176,7 +208,9 @@ export class SectionEvidenceLoader {
     const groups = new Map<string, number>();
     if (edges.length) {
       const sides = [
-        ...new Set(edges.flatMap((e) => [`${e.srcPath}\0${e.srcAnchor}`, `${e.dstPath}\0${e.dstAnchor}`])),
+        ...new Set(
+          edges.flatMap((e) => [`${e.srcPath}\0${e.srcAnchor}`, `${e.dstPath}\0${e.dstAnchor}`]),
+        ),
       ].map((s) => s.split('\0') as [string, string]);
       const current = await db.$queryRaw<{ path: string; anchor: string; sectionHash: string }[]>`
         SELECT s.path, s.anchor, s."sectionHash" FROM "PageSection" s
@@ -184,7 +218,9 @@ export class SectionEvidenceLoader {
         JOIN unnest(${sides.map((s) => s[0])}::text[], ${sides.map((s) => s[1])}::text[]) AS k(path, anchor)
           ON s.path = k.path AND s.anchor = k.anchor`;
       const sideChecks = await db.sourceCheck.findMany({
-        where: { OR: current.map((c) => ({ path: c.path, anchor: c.anchor, sectionHash: c.sectionHash })) },
+        where: {
+          OR: current.map((c) => ({ path: c.path, anchor: c.anchor, sectionHash: c.sectionHash })),
+        },
       });
       const sideInvalidations = await db.invalidationEvent.findMany({
         where: { ref: { in: [...new Set(sideChecks.map((c) => c.sourceRef))] } },
@@ -225,11 +261,12 @@ export class SectionEvidenceLoader {
       }
       return out;
     };
-    const [byChecks, byConfirmations, byErrors, byFlags] = [
+    const [byChecks, byConfirmations, byErrors, byFlags, byBallots] = [
       bucket(checks),
       bucket(confirmations),
       bucket(errors),
       bucket(flags),
+      bucket(ballotRows),
     ];
     const iso = (d: Date) => d.toISOString();
     return keys.map((key): LoadedEvidence => {
@@ -264,7 +301,11 @@ export class SectionEvidenceLoader {
           ownerId: c.ownerId,
           note: c.note,
         })),
-        errors: (byErrors.get(k) ?? []).map((e) => ({ ...rekey(e), reason: e.reason, origin: e.origin })),
+        errors: (byErrors.get(k) ?? []).map((e) => ({
+          ...rekey(e),
+          reason: e.reason,
+          origin: e.origin,
+        })),
         flags: flagRows
           .filter((f) => !closedFlagIds.has(f.id))
           .map((f) => ({ ...rekey(f), reason: f.reason, cause: f.cause, depth: f.depth })),
@@ -273,7 +314,13 @@ export class SectionEvidenceLoader {
           .map((f) => ({ ...rekey(f), reason: f.reason, cause: f.cause })),
         invalidations: invalidations
           .filter((i) => keyRefs.has(i.ref))
-          .map((i) => ({ id: i.id, kind: i.kind, ref: i.ref, time: iso(i.detectedAt), detail: i.detail })),
+          .map((i) => ({
+            id: i.id,
+            kind: i.kind,
+            ref: i.ref,
+            time: iso(i.detectedAt),
+            detail: i.detail,
+          })),
         clearedRetractions: new Set(
           cleared
             .filter((c) => c.path === key.path && c.anchor === key.anchor && c.sectionHash === hash)
@@ -284,7 +331,10 @@ export class SectionEvidenceLoader {
           .filter((t) => t.path === key.path && t.anchor === key.anchor)
           .map((t) => ({ id: t.id, time: iso(t.updatedAt) })),
         contradictions: edges
-          .filter((e) => `${e.srcPath}\0${e.srcAnchor}` === self || `${e.dstPath}\0${e.dstAnchor}` === self)
+          .filter(
+            (e) =>
+              `${e.srcPath}\0${e.srcAnchor}` === self || `${e.dstPath}\0${e.dstAnchor}` === self,
+          )
           .map((e) => {
             const other =
               `${e.srcPath}\0${e.srcAnchor}` === self
@@ -300,6 +350,12 @@ export class SectionEvidenceLoader {
               ),
             };
           }),
+        ballots: (byBallots.get(k) ?? []).map((b) => ({
+          ...rekey(b),
+          voterId: b.actorId,
+          vote: b.kind,
+          reason: b.note ?? '',
+        })),
         links: (aliasesOf.get(k) ?? []).map((a) => ({
           oldAnchor: a.anchor,
           oldHash: a.sectionHash,

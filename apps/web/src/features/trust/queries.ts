@@ -81,14 +81,6 @@ export function useTrustMutations(path: string) {
   };
 }
 
-export function usePageFeedback() {
-  const api = useApi();
-  return useMutation({
-    mutationFn: async (body: S['PageFeedbackInput']) =>
-      apiData(await api.POST('/api/v1/page-feedback', { body })),
-  });
-}
-
 export function useFollowMutations() {
   const api = useApi();
   const client = useQueryClient();

@@ -1,5 +1,12 @@
 import { Controller, Get, HttpCode, Inject, Param, Post, Put, Req } from '@nestjs/common';
-import { ApiAcceptedResponse, ApiBody, ApiCreatedResponse, ApiOkResponse, ApiParam, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiAcceptedResponse,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiParam,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { QUEUE_TYPES } from '@md-wiki/domain';
 import { principal, Requires } from '../auth/auth-http.js';
 import type { AuthRequest } from '../auth/auth.service.js';
@@ -7,6 +14,7 @@ import { ApiProblemResponse } from '../common/problem.dto.js';
 import { InputBody, InputParams, InputQuery } from '../common/validation.js';
 import { apiPagination, apiWikiPath } from '../wiki/read.dto.js';
 import { AttestationsService } from './attestations.service.js';
+import { BallotsService } from './ballots.service.js';
 import {
   ActivityDto,
   ActivityInput,
@@ -15,6 +23,9 @@ import {
   AttestationDto,
   AttestationInput,
   AttestationResultDto,
+  BallotInput,
+  BallotResultDto,
+  BallotsDto,
   CredibilityGateDto,
   CredibilityGatesDto,
   CredibilityPagesDto,
@@ -33,6 +44,7 @@ import {
   OwnerConfirmationInput,
   PageFeedbackDto,
   PageFeedbackInput,
+  PagePeopleDto,
   PeopleDto,
   PeopleInput,
   QueueInput,
@@ -60,7 +72,10 @@ import { CredibilityGates } from './gates.service.js';
 import { CredibilityMaintenance } from './maintenance.service.js';
 import { QueueService } from './queue.service.js';
 
-const auth = [ApiProblemResponse('UNAUTHENTICATED'), ApiProblemResponse('FORBIDDEN', 'ACCOUNT_DISABLED', 'CSRF_INVALID')];
+const auth = [
+  ApiProblemResponse('UNAUTHENTICATED'),
+  ApiProblemResponse('FORBIDDEN', 'ACCOUNT_DISABLED', 'CSRF_INVALID'),
+];
 const Authenticated = (): ClassDecorator => (target) => {
   for (const d of auth) d(target);
 };
@@ -88,7 +103,10 @@ export class EvidenceController {
   @ApiProblemResponse('NOT_FOUND')
   @ApiProblemResponse('SECTION_CHANGED')
   @ApiProblemResponse('INVALID_PATH', 'VALIDATION_FAILED')
-  confirm(@Req() req: AuthRequest, @InputBody(OwnerConfirmationInput) input: OwnerConfirmationInput) {
+  confirm(
+    @Req() req: AuthRequest,
+    @InputBody(OwnerConfirmationInput) input: OwnerConfirmationInput,
+  ) {
     return this.evidence.confirm(principal(req), input);
   }
 
@@ -126,7 +144,22 @@ export class SectionsController {
   constructor(
     @Inject(EvidenceService) private readonly evidence: EvidenceService,
     @Inject(AttestationsService) private readonly attestations: AttestationsService,
+    @Inject(BallotsService) private readonly ballots: BallotsService,
   ) {}
+
+  @Get(':path/:anchor/ballots')
+  @apiWikiPath()
+  @ApiParam({ name: 'anchor', type: String })
+  @ApiOkResponse({ type: BallotsDto })
+  @ApiProblemResponse('NOT_FOUND')
+  @ApiProblemResponse('INVALID_PATH', 'VALIDATION_FAILED')
+  ballotList(
+    @Req() req: AuthRequest,
+    @Param('path') path: string,
+    @Param('anchor') anchor: string,
+  ) {
+    return this.ballots.list(principal(req), path, anchor);
+  }
 
   @Get(':path/:anchor/why')
   @apiWikiPath()
@@ -161,12 +194,41 @@ export class SectionsController {
   }
 }
 
+/** Named people on a page (D-253): signed-in readers only. */
+@Controller('wiki/pages')
+@Requires('wiki.read')
+@Authenticated()
+export class PagePeopleController {
+  constructor(@Inject(AttestationsService) private readonly attestations: AttestationsService) {}
+
+  @Get(':path/people')
+  @apiWikiPath()
+  @ApiOkResponse({ type: PagePeopleDto })
+  @ApiProblemResponse('INVALID_PATH')
+  people(@Param('path') path: string) {
+    return this.attestations.pagePeople(path);
+  }
+}
+
 /** Reader actions (system-logic §7.7.6). */
 @Controller()
 @Requires('wiki.read')
 @Authenticated()
 export class ReaderActionsController {
-  constructor(@Inject(AttestationsService) private readonly attestations: AttestationsService) {}
+  constructor(
+    @Inject(AttestationsService) private readonly attestations: AttestationsService,
+    @Inject(BallotsService) private readonly ballots: BallotsService,
+  ) {}
+
+  @ApiBody({ type: BallotInput })
+  @Post('ballots')
+  @ApiCreatedResponse({ type: BallotResultDto })
+  @ApiProblemResponse('NOT_FOUND')
+  @ApiProblemResponse('SECTION_CHANGED', 'ALREADY_EXISTS')
+  @ApiProblemResponse('INVALID_PATH', 'VALIDATION_FAILED')
+  vote(@Req() req: AuthRequest, @InputBody(BallotInput) input: BallotInput) {
+    return this.ballots.vote(principal(req), input);
+  }
 
   @ApiBody({ type: AttestationInput })
   @Post('attestations')
@@ -276,7 +338,10 @@ export class CredibilityQueueController {
   @ApiProblemResponse('NOT_FOUND')
   @ApiProblemResponse('PRECONDITION_FAILED', 'SELF_REVIEW')
   @ApiProblemResponse('VALIDATION_FAILED')
-  decide(@Req() req: AuthRequest, @InputBody(CredibilityDecisionInput) input: CredibilityDecisionInput) {
+  decide(
+    @Req() req: AuthRequest,
+    @InputBody(CredibilityDecisionInput) input: CredibilityDecisionInput,
+  ) {
     return this.queue.decide(principal(req), input);
   }
 
@@ -315,7 +380,10 @@ export class CredibilityQueueController {
 
   @Post('jobs/:kind')
   @HttpCode(202)
-  @ApiParam({ name: 'kind', enum: ['retraction_check', 'copy_candidates', 'relation_candidates', 'credibility_score'] })
+  @ApiParam({
+    name: 'kind',
+    enum: ['retraction_check', 'copy_candidates', 'relation_candidates', 'credibility_score'],
+  })
   @ApiAcceptedResponse({ type: CredibilityJobDto })
   @ApiProblemResponse('NOT_FOUND')
   @ApiProblemResponse('VALIDATION_FAILED')

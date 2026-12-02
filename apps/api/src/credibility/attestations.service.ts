@@ -6,6 +6,7 @@ import {
   counts,
   INVALIDATING,
   normalizeSourceRef,
+  pagePeople,
   reportRateLimit,
   sectionKeyOf,
   teamCounts,
@@ -34,11 +35,13 @@ import type {
   AttestationResultDto,
   PageFeedbackDto,
   PageFeedbackInput,
+  PagePeopleDto,
   PeopleDto,
   ReportInput,
   SummaryDto,
 } from './credibility.dto.js';
 
+const PAGE_PEOPLE_LIMIT = 100;
 const PURPOSE = 'For content quality, not for rating people.';
 const REPORT_TITLE = {
   wrong: 'Wrong',
@@ -47,7 +50,12 @@ const REPORT_TITLE = {
   source: 'Source problem',
   other: 'Other',
 } as const;
-const FINAL_REPORT = new Set<AttestationState>(['confirmed', 'confirmed_error', 'dismissed', 'fixed']);
+const FINAL_REPORT = new Set<AttestationState>([
+  'confirmed',
+  'confirmed_error',
+  'dismissed',
+  'fixed',
+]);
 type Derived = { state: AttestationState; outcomeReason: string | null };
 
 /** Reader actions (system-logic §7.7.6) and You › activity (§7.7.9). */
@@ -102,7 +110,10 @@ export class AttestationsService {
         r.kind === 'checked' &&
         ref !== undefined &&
         invalidations.some(
-          (i) => INVALIDATING.has(i.kind) && i.ref === normalizeSourceRef(ref) && i.detectedAt > r.createdAt,
+          (i) =>
+            INVALIDATING.has(i.kind) &&
+            i.ref === normalizeSourceRef(ref) &&
+            i.detectedAt > r.createdAt,
         );
       const key = sectionKeyOf(r);
       const state = attestationState(
@@ -128,7 +139,9 @@ export class AttestationsService {
         select: { path: true, title: true },
       }),
       db.pageSection.findMany({
-        where: { OR: rows.map((r) => ({ path: r.path, anchor: r.anchor, sectionHash: r.sectionHash })) },
+        where: {
+          OR: rows.map((r) => ({ path: r.path, anchor: r.anchor, sectionHash: r.sectionHash })),
+        },
         select: { path: true, anchor: true, sectionHash: true, title: true },
       }),
     ]);
@@ -140,8 +153,9 @@ export class AttestationsService {
         pageTitle: pages.find((p) => p.path === r.path)?.title ?? r.path,
         anchor: r.anchor,
         sectionTitle:
-          sections.find((s) => s.path === r.path && s.anchor === r.anchor && s.sectionHash === r.sectionHash)
-            ?.title ?? null,
+          sections.find(
+            (s) => s.path === r.path && s.anchor === r.anchor && s.sectionHash === r.sectionHash,
+          )?.title ?? null,
         versionLabel: r.versionLabel,
         kind: r.kind,
         details: (r.details ?? {}) as object,
@@ -158,7 +172,13 @@ export class AttestationsService {
 
   // ---- people who rely on it ----------------------------------------------------------------
 
-  async people(identity: Identity, rawPath: string, anchor: string, reveal: boolean, db: Db = this.db): Promise<Wire<PeopleDto>> {
+  async people(
+    identity: Identity,
+    rawPath: string,
+    anchor: string,
+    reveal: boolean,
+    db: Db = this.db,
+  ): Promise<Wire<PeopleDto>> {
     const path = wikiPath(rawPath).path;
     const { section } = await currentSection(db, { path, anchor }).catch((error: unknown) => {
       if (error instanceof AppError && error.code === 'VALIDATION_FAILED')
@@ -172,7 +192,11 @@ export class AttestationsService {
     });
     const derived = await this.derive(rows, db);
     const me = identity.user.id;
-    const onCurrent = rows.filter((r) => derived.get(r.id)?.state !== 'on_old_version' && r.kind !== 'report');
+    const onCurrent = rows.filter(
+      (r): r is Attestation & { kind: 'useful' | 'checked' | 'used' } =>
+        derived.get(r.id)?.state !== 'on_old_version' &&
+        (r.kind === 'useful' || r.kind === 'checked' || r.kind === 'used'),
+    );
     const acted = rows.some(
       (r) =>
         r.actorId === me &&
@@ -185,17 +209,30 @@ export class AttestationsService {
     );
     const hidden = !acted && !reveal;
     if (hidden)
-      return { hidden, acted, checked: null, used: null, useful: null, onOldVersion: null, purpose: PURPOSE, mine };
+      return {
+        hidden,
+        acted,
+        checked: null,
+        used: null,
+        useful: null,
+        onOldVersion: null,
+        purpose: PURPOSE,
+        mine,
+      };
     const teamIds = [...new Set(rows.map((r) => r.teamId).filter((t): t is string => t !== null))];
     const aggregates = await db.credibilityAggregate.findMany({
       where: { path, anchor, sectionHash: key.sectionHash },
     });
-    const allTeams = [...new Set([...teamIds, ...aggregates.map((a) => a.teamKey).filter((t) => t !== '')])];
+    const allTeams = [
+      ...new Set([...teamIds, ...aggregates.map((a) => a.teamKey).filter((t) => t !== '')]),
+    ];
     const teams = new Map(
-      (await db.team.findMany({ where: { id: { in: allTeams } }, select: { id: true, name: true } })).map((t) => [
-        t.id,
-        t.name,
-      ]),
+      (
+        await db.team.findMany({
+          where: { id: { in: allTeams } },
+          select: { id: true, name: true },
+        })
+      ).map((t) => [t.id, t.name]),
     );
     const countRows: CountRow[] = onCurrent.map((r) => ({
       actorId: r.actorId,
@@ -229,10 +266,90 @@ export class AttestationsService {
     };
   }
 
+  // ---- named people on a page (D-253) ------------------------------------------------------
+
+  /** Humans who reviewed, edited, checked, used, found useful or discussed the page, by name. */
+  async pagePeople(rawPath: string, db: Db = this.db): Promise<Wire<PagePeopleDto>> {
+    const path = wikiPath(rawPath).path;
+    const published = { targetPath: path, state: 'published' as const };
+    const [decisions, proposals, checks, attestations, entries] = await Promise.all([
+      db.decision.findMany({
+        where: { approve: true, reviewerKind: 'person', proposal: published },
+        select: { reviewerId: true, createdAt: true },
+      }),
+      db.proposal.findMany({ where: published, select: { submitterId: true, updatedAt: true } }),
+      db.sourceCheck.findMany({
+        where: { path, checkerKind: 'person' },
+        select: { checkerId: true, createdAt: true },
+      }),
+      db.attestation.findMany({ where: { path, kind: { not: 'report' } } }),
+      db.discussionEvent.findMany({
+        where: { topic: { path } },
+        select: { authorId: true, createdAt: true },
+      }),
+    ]);
+    const derived = await this.derive(attestations, db);
+    const people = pagePeople([
+      ...decisions.map((d) => ({
+        actorId: d.reviewerId,
+        role: 'reviewed' as const,
+        at: d.createdAt,
+      })),
+      ...proposals.map((p) => ({
+        actorId: p.submitterId,
+        role: 'edited' as const,
+        at: p.updatedAt,
+      })),
+      ...checks.map((c) => ({
+        actorId: c.checkerId,
+        role: 'source_check' as const,
+        at: c.createdAt,
+      })),
+      ...attestations.map((a) => ({
+        actorId: a.actorId,
+        role:
+          a.kind === 'confirm'
+            ? ('confirmed' as const)
+            : a.kind === 'reject'
+              ? ('rejected' as const)
+              : (a.kind as 'checked' | 'used' | 'useful'),
+        at: a.createdAt,
+        state: derived.get(a.id)?.state ?? 'active',
+      })),
+      ...entries.map((e) => ({ actorId: e.authorId, role: 'discussed' as const, at: e.createdAt })),
+    ]);
+    const users = new Map(
+      (
+        await db.user.findMany({
+          where: { id: { in: people.map((p) => p.actorId) }, kind: 'human' },
+          select: { id: true, name: true, team: { select: { name: true } } },
+        })
+      ).map((u) => [u.id, u]),
+    );
+    const humans = people.flatMap((p) => {
+      const u = users.get(p.actorId);
+      return u
+        ? [
+            {
+              name: u.name,
+              team: u.team?.name ?? null,
+              roles: p.roles,
+              lastAt: p.lastAt.toISOString(),
+            },
+          ]
+        : [];
+    });
+    return { path, items: humans.slice(0, PAGE_PEOPLE_LIMIT), total: humans.length };
+  }
+
   // ---- writes -------------------------------------------------------------------------------
 
   /** Order of checks up to the own-version rule (system-logic §7.7.6). */
-  private async target(identity: Identity, input: { path: string; anchor: string; sectionHash: string }, action: 'attest' | 'report') {
+  private async target(
+    identity: Identity,
+    input: { path: string; anchor: string; sectionHash: string },
+    action: 'attest' | 'report',
+  ) {
     this.core.requireRole(identity, action);
     if (identity.kind !== 'session') throw new AppError('FORBIDDEN');
     const path = wikiPath(input.path).path;
@@ -247,7 +364,12 @@ export class AttestationsService {
 
   private async rateLimit(tx: Tx, userId: string, path: string) {
     const previous = await tx.attestation.findMany({
-      where: { actorId: userId, path, kind: 'report', createdAt: { gt: new Date(Date.now() - 8 * 86_400_000) } },
+      where: {
+        actorId: userId,
+        path,
+        kind: 'report',
+        createdAt: { gt: new Date(Date.now() - 8 * 86_400_000) },
+      },
       select: { createdAt: true },
     });
     const limit = reportRateLimit(
@@ -255,7 +377,12 @@ export class AttestationsService {
       new Date(),
     );
     if (!limit.ok)
-      throw new AppError('RATE_LIMITED', 'Too many reports on this page this week', undefined, limit.retryAfterSeconds);
+      throw new AppError(
+        'RATE_LIMITED',
+        'Too many reports on this page this week',
+        undefined,
+        limit.retryAfterSeconds,
+      );
   }
 
   /** Serialize writes of one person on one section version (duplicate check, rate limit). */
@@ -267,7 +394,14 @@ export class AttestationsService {
     tx: Tx,
     identity: Identity,
     target: Awaited<ReturnType<AttestationsService['target']>>,
-    report: { kind: keyof typeof REPORT_TITLE; quote?: string; suggestion?: string; evidence?: string; blocking: boolean; sawCounts: boolean },
+    report: {
+      kind: keyof typeof REPORT_TITLE;
+      quote?: string;
+      suggestion?: string;
+      evidence?: string;
+      blocking: boolean;
+      sawCounts: boolean;
+    },
   ) {
     await this.rateLimit(tx, identity.user.id, target.key.path);
     const body = [
@@ -309,7 +443,9 @@ export class AttestationsService {
       topicId,
       blocking: report.blocking,
     });
-    const authors = (await this.core.authors.of(target.key.path, tx)).map((a) => a.id).filter((id) => id !== identity.user.id);
+    const authors = (await this.core.authors.of(target.key.path, tx))
+      .map((a) => a.id)
+      .filter((id) => id !== identity.user.id);
     const email = await this.core.notifications.notify(tx, {
       userIds: authors,
       event: 'report_received',
@@ -321,7 +457,12 @@ export class AttestationsService {
     return { row, topicId, email: report.blocking ? email : [] };
   }
 
-  private async result(identity: Identity, key: SectionKey, rows: Attestation[], following: boolean): Promise<Wire<AttestationResultDto>> {
+  private async result(
+    identity: Identity,
+    key: SectionKey,
+    rows: Attestation[],
+    following: boolean,
+  ): Promise<Wire<AttestationResultDto>> {
     const [dtos, people, label] = await Promise.all([
       this.dtos(rows),
       this.people(identity, key.path, key.anchor, true),
@@ -339,7 +480,10 @@ export class AttestationsService {
     const details =
       input.kind === 'checked' && input.checked
         ? {
-            source: { ref: normalizeSourceRef(input.checked.source.ref), cited: input.checked.source.cited },
+            source: {
+              ref: normalizeSourceRef(input.checked.source.ref),
+              cited: input.checked.source.cited,
+            },
             location: input.checked.location,
             result: input.checked.result,
             comparedNumbers: input.checked.comparedNumbers,
@@ -389,7 +533,8 @@ export class AttestationsService {
         rows.push(report.row);
         email = report.email;
       }
-      if (input.kind !== 'useful') await this.follows.autoFollow(tx, identity.user.id, target.key.path, 'attested');
+      if (input.kind !== 'useful')
+        await this.follows.autoFollow(tx, identity.user.id, target.key.path, 'attested');
       return { rows, email, topicId: rows[1]?.topicId ?? null };
     });
     if (done.topicId) await this.discussions.emitTopicId(done.topicId);
@@ -422,7 +567,12 @@ export class AttestationsService {
       `Blocking report on ${target.page.title}`,
       `${identity.user.name} reported “${target.section.title}” as ${REPORT_TITLE[input.kind].toLowerCase()} and marked it blocking.`,
     );
-    return this.result(identity, target.key, [done.row], await this.follows.isFollowing(identity.user.id, target.key.path));
+    return this.result(
+      identity,
+      target.key,
+      [done.row],
+      await this.follows.isFollowing(identity.user.id, target.key.path),
+    );
   }
 
   async withdraw(identity: Identity, id: string, reason?: string): Promise<Wire<AttestationDto>> {
@@ -436,9 +586,17 @@ export class AttestationsService {
       if (row.kind === 'report' && state && FINAL_REPORT.has(state))
         throw new AppError('PRECONDITION_FAILED', 'The report was already decided');
       await this.appendEvent(tx, id, identity.user.id, 'withdrawn', reason?.trim() || 'Withdrawn');
-      await audit(tx, identity.user, 'attestation.withdrawn', 'attestation', id, { kind: row.kind });
+      await audit(tx, identity.user, 'attestation.withdrawn', 'attestation', id, {
+        kind: row.kind,
+      });
       if (row.topicId)
-        await this.discussions.closeTopic(tx, row.topicId, identity.user, 'rejected', 'Withdrawn by the reporter');
+        await this.discussions.closeTopic(
+          tx,
+          row.topicId,
+          identity.user,
+          'rejected',
+          'Withdrawn by the reporter',
+        );
     });
     if (row.topicId) await this.discussions.emitTopicId(row.topicId);
     this.core.emitPages([row.path]);
@@ -447,7 +605,13 @@ export class AttestationsService {
     return dto;
   }
 
-  async appendEvent(tx: Tx, attestationId: string, actorId: string | null, status: AttestationEventStatus, reason: string) {
+  async appendEvent(
+    tx: Tx,
+    attestationId: string,
+    actorId: string | null,
+    status: AttestationEventStatus,
+    reason: string,
+  ) {
     const last = await tx.attestationEvent.findFirst({
       where: { attestationId },
       orderBy: { seq: 'desc' },
@@ -477,7 +641,11 @@ export class AttestationsService {
         answer: input.answer,
       },
     });
-    return { answer: row.answer, versionLabel: row.versionLabel, createdAt: row.createdAt.toISOString() };
+    return {
+      answer: row.answer,
+      versionLabel: row.versionLabel,
+      createdAt: row.createdAt.toISOString(),
+    };
   }
 
   // ---- You ----------------------------------------------------------------------------------
@@ -525,9 +693,13 @@ export class AttestationsService {
     });
     return {
       year,
-      checksCounting: rows.filter((r) => r.kind === 'checked' && counts(derived.get(r.id)?.state ?? 'active')).length,
+      checksCounting: rows.filter(
+        (r) => r.kind === 'checked' && counts(derived.get(r.id)?.state ?? 'active'),
+      ).length,
       reportsConfirmed: rows.filter(
-        (r) => r.kind === 'report' && ['confirmed', 'confirmed_error', 'fixed'].includes(derived.get(r.id)?.state ?? ''),
+        (r) =>
+          r.kind === 'report' &&
+          ['confirmed', 'confirmed_error', 'fixed'].includes(derived.get(r.id)?.state ?? ''),
       ).length,
       suggestionsPublished,
     };

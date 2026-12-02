@@ -40,7 +40,10 @@ export class PageListInput {
 }
 export class FollowInput {
   @ApiProperty({ type: String }) @IsString() @MaxLength(200) path!: string;
-  @ApiPropertyOptional({ ...nullableString, description: 'Section anchor; omit to follow the page' })
+  @ApiPropertyOptional({
+    ...nullableString,
+    description: 'Section anchor; omit to follow the page',
+  })
   @IsOptional()
   @Transform(nullToUndefined)
   @IsString()

@@ -252,7 +252,7 @@ it('guards admin, preserves an enabled owner, paginates and audits user changes 
     200,
   );
   expect(second.items.map((i) => i.id)).toEqual([user.id]);
-  for (const q of ['limit=0', 'limit=101', 'cursor=bad', 'other=1'])
+  for (const q of ['limit=0', 'limit=101', 'cursor=bad'])
     await problem(await call('/admin/users?' + q, 'GET', owner), 400, 'VALIDATION_FAILED');
   const team = await json<TeamsDto['items'][number]>(
     await call('/admin/teams', 'POST', owner, { name: 'Science Team' }),

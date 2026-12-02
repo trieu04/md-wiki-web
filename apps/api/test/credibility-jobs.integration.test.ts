@@ -318,14 +318,11 @@ describe('internal endpoints (service token)', () => {
   });
 
   it('records invalidations and candidates like the owner endpoints', async () => {
-    const inv = await inner()
-      .post('/internal/v1/credibility/invalidations')
-      .set(service())
-      .send({
-        kind: 'concern',
-        ref: 'https://doi.org/10.1101/XYZ',
-        detail: 'Expression of concern',
-      });
+    const inv = await inner().post('/internal/v1/credibility/invalidations').set(service()).send({
+      kind: 'concern',
+      ref: 'https://doi.org/10.1101/XYZ',
+      detail: 'Expression of concern',
+    });
     expect(inv.status, JSON.stringify(inv.body)).toBe(202);
     await applied(body<{ jobId: string }>(inv).jobId);
     expect(

@@ -165,8 +165,3 @@ export function inboxDetail(item: InboxItemDto, now: Date): InboxDetail {
 export function selectedItem<T extends { id: string }>(id: string | undefined, rows: readonly T[]) {
   return rows.find((r) => r.id === id) ?? rows[0];
 }
-
-/** Inbox count in the WorkNav: open items (D-215 `all`). */
-export function inboxNavCount(counts: InboxDto['counts'] | undefined) {
-  return counts?.all;
-}

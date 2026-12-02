@@ -77,7 +77,7 @@ describe('TrustBadge', () => {
       </>,
     );
     const link = screen.getByRole('link', {
-      name: 'Guide, Overview: Checked against source. Why this label',
+      name: 'Guide, Overview: Confirmed. Why this label',
     });
     const button = screen.getByRole('button', {
       name: 'Principle: Under re-check. Why this label',

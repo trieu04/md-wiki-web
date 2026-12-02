@@ -72,7 +72,10 @@ export class EscalationInput {
   @IsString({ each: true })
   @Matches(TRIGGER_ID, { each: true })
   triggers?: string[];
-  @ApiProperty({ type: String, pattern: HASH.source }) @IsString() @Matches(HASH) bundleHash!: string;
+  @ApiProperty({ type: String, pattern: HASH.source })
+  @IsString()
+  @Matches(HASH)
+  bundleHash!: string;
 }
 
 export class InboxInput {
@@ -217,7 +220,11 @@ export class AgentReviewDto {
   @ApiProperty({ type: String, format: 'uuid' }) jobId!: string;
   @ApiProperty({ enum: AGENT_OUTCOMES, enumName: 'AgentOutcome' })
   outcome!: (typeof AGENT_OUTCOMES)[number];
-  @ApiProperty({ enum: ['approve', 'reject', 'escalate'], enumName: 'AgentVerdict', nullable: true })
+  @ApiProperty({
+    enum: ['approve', 'reject', 'escalate'],
+    enumName: 'AgentVerdict',
+    nullable: true,
+  })
   verdict!: 'approve' | 'reject' | 'escalate' | null;
   @ApiProperty({ type: String }) notes!: string;
   @ApiProperty({ type: [AgentClaimDto] }) claims!: AgentClaimDto[];
@@ -276,7 +283,8 @@ export class EscalationStateDto {
   firing!: FiredTriggerDto[];
   @ApiProperty(timestamp) evaluatedAt!: string;
   @ApiProperty({ type: PageAuthorsDto }) pageAuthors!: PageAuthorsDto;
-  @ApiProperty({ type: [EscalationDto], description: 'Newest first' }) escalations!: EscalationDto[];
+  @ApiProperty({ type: [EscalationDto], description: 'Newest first' })
+  escalations!: EscalationDto[];
   @ApiProperty({ type: [AgentReviewDto], description: 'Newest first, at most 10' })
   agentReviews!: AgentReviewDto[];
   @ApiProperty({ type: [AgentRunDto], description: 'agent_review jobs, newest first, ≤ 10' })

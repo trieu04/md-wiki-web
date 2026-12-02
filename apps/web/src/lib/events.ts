@@ -46,6 +46,7 @@ export function invalidationsFor(event: Partial<EventDto> | null | undefined): Q
             ]
           : []),
         ['wiki.tree'],
+        ['wiki.graph'],
         ['wiki.recent'],
         ['search'],
         ['credibility'],

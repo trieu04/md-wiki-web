@@ -41,7 +41,14 @@ const dto = (
   since: string | null = null,
   reviewerKind: LabelDto['reviewerKind'] = null,
   reason: string | null = null,
-): LabelDto => ({ label, since, reviewerKind, reason });
+  confirmedBy?: number,
+): LabelDto => ({
+  label,
+  since,
+  reviewerKind,
+  reason,
+  ...(confirmedBy !== undefined && { confirmedBy }),
+});
 
 describe('section precedence', () => {
   it('1: an uncorrected error overrides all other evidence', () => {
@@ -53,17 +60,17 @@ describe('section precedence', () => {
         computeSectionLabel({ ...base, confirmedErrors: [], openRecheckReasons: [issue] }),
       ).toEqual(dto('recheck', early, null, issue.reason));
   });
-  it('3: source evidence cannot substitute for a published review', () => {
+  it('3 (D-254): a person confirming *Initial* content makes it Confirmed without a review', () => {
     expect(
       computeSectionLabel({ ...empty, sourceChecks: [check], ownerConfirmations: [confirmation] }),
-    ).toEqual(dto('not_reviewed'));
+    ).toEqual(dto('checked', early, 'person', null, 1));
   });
-  it('4: a passed person check or a valid owner confirmation suffices', () => {
+  it('4: a passed person check or a valid owner confirmation is one confirm vote', () => {
     expect(computeSectionLabel({ ...reviewed, sourceChecks: [check] })).toEqual(
-      dto('checked', early, 'person'),
+      dto('checked', early, 'person', null, 1),
     );
     expect(computeSectionLabel({ ...reviewed, ownerConfirmations: [confirmation] })).toEqual(
-      dto('checked', early, 'person'),
+      dto('checked', early, 'person', null, 1),
     );
   });
   it('5: reviewed, with the reason on the review when the source was not checkable', () => {
@@ -136,46 +143,108 @@ describe('D-34 winning record selection, independent of input order', () => {
       );
     }
   });
-  // Same instant, different allowed serializations: `since` reveals which id won even on rule 4.
   const sameLate = '2026-01-01T12:00:00.0000010Z';
-  it('checked: latest across both evidence lists, then person, then lower id', () => {
-    const sourceChecks = [{ ...check, id: high, time: late }];
-    expect(
-      computeSectionLabel({ ...reviewed, sourceChecks, ownerConfirmations: [confirmation] }),
-    ).toEqual(dto('checked', late, 'person'));
-    expect(
-      computeSectionLabel({
-        ...reviewed,
-        sourceChecks: [check],
-        ownerConfirmations: [{ ...confirmation, time: late }],
-      }),
-    ).toEqual(dto('checked', late, 'person'));
+  it('checked: since = the newest counting confirm', () => {
+    const sourceChecks = [{ ...check, id: high, time: late, voterId: 'u1' }];
     expect(
       computeSectionLabel({
         ...reviewed,
         sourceChecks,
-        ownerConfirmations: [{ ...agent, valid: true, time: sameLate }],
+        ownerConfirmations: [{ ...confirmation, voterId: 'u1' }],
       }),
-    ).toEqual(dto('checked', late, 'person'));
-    expect(
-      computeSectionLabel({
-        ...reviewed,
-        sourceChecks,
-        ownerConfirmations: [{ ...confirmation, time: sameLate }],
-      }),
-    ).toEqual(dto('checked', sameLate, 'person'));
+    ).toEqual(dto('checked', late, 'person', null, 1));
   });
-  it('reviewed: newest first, then person, then lower id', () => {
+  it('reviewed: newest first, then lower id (agent reviews; a person approval is a confirm)', () => {
     const newest = { ...agent, time: late };
-    expect(computeSectionLabel({ ...empty, reviewedVersions: [newest, person] })).toEqual(
+    expect(computeSectionLabel({ ...empty, reviewedVersions: [newest, agent] })).toEqual(
       dto('reviewed', late, 'agent'),
     );
-    const records = [newest, { ...person, id: high, time: late }, { ...person, time: sameLate }];
+    const records = [newest, { ...agent, id: high, time: sameLate }];
     for (const order of [records, [...records].reverse()]) {
       expect(computeSectionLabel({ ...empty, reviewedVersions: order })).toEqual(
-        dto('reviewed', sameLate, 'person'),
+        dto('reviewed', late, 'agent'),
       );
     }
+  });
+});
+
+describe('ballots (D-254): net = confirms − rejects, latest vote per person', () => {
+  const vote = (
+    voterId: string,
+    v: 'confirm' | 'reject',
+    time = early,
+    id = `${voterId}-${time}`,
+  ) => ({
+    id,
+    voterId,
+    vote: v,
+    sectionHash: currentHash,
+    time,
+  });
+  it('a person approval of the publishing proposal counts as one confirm', () => {
+    expect(
+      computeSectionLabel({ ...empty, reviewedVersions: [{ ...person, voterId: 'rev' }] }),
+    ).toEqual(dto('checked', early, 'person', null, 1));
+  });
+  it('one confirm with a reason gives Confirmed by 1', () => {
+    expect(computeSectionLabel({ ...reviewed, votes: [vote('a', 'confirm')] })).toEqual(
+      dto('checked', early, 'person', null, 1),
+    );
+  });
+  it('net counts distinct people: two confirms, one reject → Confirmed by 1', () => {
+    const votes = [vote('a', 'confirm'), vote('b', 'confirm', late), vote('c', 'reject')];
+    expect(computeSectionLabel({ ...reviewed, votes })).toEqual(
+      dto('checked', late, 'person', null, 1),
+    );
+  });
+  it('net 0 falls back to the review (or Initial)', () => {
+    const votes = [vote('a', 'confirm'), vote('b', 'reject')];
+    expect(computeSectionLabel({ ...reviewed, votes })).toEqual(dto('reviewed', early, 'agent'));
+    expect(computeSectionLabel({ ...empty, votes })).toEqual(dto('not_reviewed'));
+  });
+  it('net < 0 puts the section under re-check with the counts as reason', () => {
+    expect(computeSectionLabel({ ...reviewed, votes: [vote('a', 'reject')] })).toEqual(
+      dto('recheck', early, null, 'Rejected by 1 person'),
+    );
+    const votes = [vote('a', 'reject'), vote('b', 'reject', late), vote('c', 'confirm')];
+    expect(computeSectionLabel({ ...reviewed, votes })).toEqual(
+      dto('recheck', early, null, 'Rejected by 2 people, confirmed by 1'),
+    );
+  });
+  it('a reject cancels the approval of the reviewer: net 0 shows the review', () => {
+    const reviewer = { ...person, voterId: 'rev' };
+    expect(
+      computeSectionLabel({ ...empty, reviewedVersions: [reviewer], votes: [vote('a', 'reject')] }),
+    ).toEqual(dto('reviewed', early, 'person'));
+  });
+  it('a person changing their mind: only their latest vote counts', () => {
+    const votes = [vote('a', 'confirm', early), vote('a', 'reject', late)];
+    expect(computeSectionLabel({ ...reviewed, votes })).toEqual(
+      dto('recheck', late, null, 'Rejected by 1 person'),
+    );
+    const back = [...votes, vote('a', 'confirm', '2026-01-02T00:00:00Z')];
+    expect(computeSectionLabel({ ...reviewed, votes: back }).label).toBe('checked');
+  });
+  it('the reviewer can revise their approval with a reject', () => {
+    const reviewer = { ...person, voterId: 'rev' };
+    expect(
+      computeSectionLabel({
+        ...empty,
+        reviewedVersions: [reviewer],
+        votes: [vote('rev', 'reject', late)],
+      }),
+    ).toEqual(dto('recheck', late, null, 'Rejected by 1 person'));
+  });
+  it('votes on another hash do not count', () => {
+    const votes = [{ ...vote('a', 'reject'), sectionHash: oldHash }];
+    expect(computeSectionLabel({ ...reviewed, votes })).toEqual(dto('reviewed', early, 'agent'));
+  });
+  it('a confirmed error still wins over any number of confirms', () => {
+    const votes = [vote('a', 'confirm'), vote('b', 'confirm')];
+    expect(
+      computeSectionLabel({ ...reviewed, votes, confirmedErrors: [{ ...issue, reason: 'x' }] })
+        .label,
+    ).toBe('error');
   });
 });
 

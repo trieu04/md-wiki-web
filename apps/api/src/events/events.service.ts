@@ -113,7 +113,8 @@ export class EventsService implements OnModuleDestroy {
   /** The viewers' inboxes changed (§7.8.8): only those users see it. */
   inbox(userIds: readonly string[]) {
     const [first, ...rest] = [...new Set(userIds)];
-    if (first) this.emit({ type: 'inbox.changed', submitterId: first, audience: rest, private: true });
+    if (first)
+      this.emit({ type: 'inbox.changed', submitterId: first, audience: rest, private: true });
   }
 
   /** Committed changes for in-process consumers (the reviewer agent's scheduler, §7.8.6). */

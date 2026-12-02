@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { PageArticleModel } from '../page/model';
 import { Callout } from '../../ui/Callout';
+import { labelText } from '@md-wiki/domain';
 import { TrustBadge } from '../../ui/TrustBadge';
 import { renderMarkdown } from './MarkdownArticle';
 
@@ -34,6 +35,7 @@ export function MarkdownPageContent({
                   <TrustBadge
                     variant="section"
                     label={section.label.label}
+                    text={labelText(section.label)}
                     context={section.title}
                     onClick={() => {
                       onSelectSection(section.anchor);

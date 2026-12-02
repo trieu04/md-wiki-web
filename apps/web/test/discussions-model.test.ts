@@ -9,6 +9,7 @@ import {
   askInput,
   discussionsHref,
   pageOptions,
+  pageTopicRow,
   readOnlyNote,
   searchAskHref,
   sectionHref,
@@ -107,6 +108,26 @@ describe('F-11 list model', () => {
     expect(selectedTopicId('x', [{ id: 'a' }])).toBe('x');
     expect(selectedTopicId(undefined, [{ id: 'a' }, { id: 'b' }])).toBe('a');
     expect(selectedTopicId(undefined, [])).toBeNull();
+  });
+});
+
+describe('page Discussions card (D-253)', () => {
+  const now = new Date('2026-11-25T12:00:00Z');
+  const [first] = visualTopics;
+  if (!first) throw new Error('fixture');
+  it('names the section, links to the thread under All, and keeps status and meta', () => {
+    const row = pageTopicRow({ ...first, id: 't 1', anchor: 'fwhm', sectionTitle: 'FWHM' }, now);
+    expect(row).toMatchObject({
+      where: 'FWHM',
+      href: '/work/discussions?filter=all&topic=t+1',
+      status: topicRow(first, now).status,
+    });
+  });
+  it('falls back to the anchor, then to the whole page', () => {
+    expect(pageTopicRow({ ...first, anchor: 'gone', sectionTitle: null }, now).where).toBe('#gone');
+    expect(pageTopicRow({ ...first, anchor: null, sectionTitle: null }, now).where).toBe(
+      'Whole page',
+    );
   });
 });
 

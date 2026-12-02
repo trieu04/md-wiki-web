@@ -17,7 +17,9 @@ export async function usedByTeams(
   const out = new Map<string, number>();
   if (!keys.length) return out;
   const tuple = Prisma.sql`unnest(${keys.map((k) => k.path)}::text[], ${keys.map((k) => k.anchor)}::text[], ${keys.map((k) => k.sectionHash)}::text[]) AS k(path, anchor, hash)`;
-  const rows = await db.$queryRaw<{ path: string; anchor: string; sectionHash: string; team: string }[]>`
+  const rows = await db.$queryRaw<
+    { path: string; anchor: string; sectionHash: string; team: string }[]
+  >`
     SELECT DISTINCT a.path, a.anchor, a."sectionHash", a."teamId"::text AS team
     FROM "Attestation" a JOIN ${tuple} ON a.path = k.path AND a.anchor = k.anchor AND a."sectionHash" = k.hash
     WHERE a.kind = 'used' AND a."teamId" IS NOT NULL
